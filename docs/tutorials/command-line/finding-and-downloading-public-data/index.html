@@ -845,6 +845,64 @@ md5sum: WARNING: 8 listed files could not be read</code></pre>
 └── reference/
     └── H37Rv.fasta</code></pre>
 <p>Treat <code>raw/</code> as read-only from now on: every later step writes new files elsewhere. <code>chmod a-w raw/*</code> removes write permission, so an accidental <code>&gt;</code> or <code>rm</code> fails instead of destroying the data.</p>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Try it yourself: a fifth sample
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Everything above has worked answers. This one is yours to do on your own. Later parts of the series use this sample for their own exercises, so keep it.</p>
+<ol type="1">
+<li>Adapt the <code>awk</code> command from “Choose the runs” to find the <strong>smallest run listed as Illumina HiSeq 2000</strong>. Which run is it, and how many reads does ENA list for it? Save its row as <code>metadata/practice_run.tsv</code>.</li>
+<li>Download its two FASTQ files into <code>raw/</code>, using the links in that row.</li>
+<li>Make a checksum list for the two files, as in section 5, and check them. Save the list as <code>metadata/md5sums_practice.txt</code> so the original list stays as it was.</li>
+<li>How many read pairs does the run hold? How does that fit with ENA’s read count?</li>
+</ol>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Answers (open when you’ve tried)
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>1.</strong> It’s ERR8025474, with 2,064,534 reads. Change the instrument name, and keep only the first row:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb43"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a><span class="fu">awk</span> <span class="at">-F</span> <span class="st">'\t'</span> <span class="st">'$2 == "Illumina HiSeq 2000"'</span> metadata/PRJEB43283_runs.tsv <span class="dt">\</span></span>
+<span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>  <span class="kw">|</span> <span class="fu">sort</span> <span class="at">-t</span> <span class="st">$'</span><span class="dt">\t</span><span class="st">'</span> <span class="at">-k</span> 3,3n <span class="kw">|</span> <span class="fu">head</span> <span class="at">-n</span> 1 <span class="op">&gt;</span> metadata/practice_run.tsv</span>
+<span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a><span class="fu">cut</span> <span class="at">-f</span> 1-4 metadata/practice_run.tsv</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>ERR8025474  Illumina HiSeq 2000 2064534 311744634</code></pre>
+<p><strong>2.</strong> It’s the same loop as in section 4, reading <code>practice_run.tsv</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb45"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cut</span> <span class="at">-f</span> 6 metadata/practice_run.tsv <span class="kw">|</span> <span class="fu">tr</span> <span class="st">';'</span> <span class="st">'\n'</span> <span class="kw">|</span> <span class="cf">while</span> <span class="bu">read</span> <span class="at">-r</span> <span class="va">url</span><span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>  <span class="ex">curl</span> <span class="at">-sS</span> <span class="at">-o</span> <span class="st">"raw/</span><span class="va">$(</span><span class="fu">basename</span> <span class="st">"</span><span class="va">$url</span><span class="st">"</span><span class="va">)</span><span class="st">"</span> <span class="st">"https://</span><span class="va">$url</span><span class="st">"</span></span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a><span class="fu">ls</span> <span class="at">-lh</span> raw/ERR8025474<span class="pp">*</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>-rw-rw-r-- 1 devon devon 94M Nov 29 19:02 raw/ERR8025474_1.fastq.gz
+-rw-rw-r-- 1 devon devon 95M Nov 29 19:04 raw/ERR8025474_2.fastq.gz</code></pre>
+<p>If you made <code>raw/</code> read-only with <code>chmod a-w raw/*</code>, this still works: that command protects the files already there, not the folder.</p>
+<p><strong>3.</strong> It’s the same <code>paste</code> command as in section 5:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb47"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="fu">paste</span> <span class="op">&lt;(</span><span class="fu">cut</span> <span class="at">-f</span> 5 metadata/practice_run.tsv <span class="kw">|</span> <span class="fu">tr</span> <span class="st">';'</span> <span class="st">'\n'</span><span class="op">)</span> <span class="dt">\</span></span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>      <span class="op">&lt;(</span><span class="fu">cut</span> <span class="at">-f</span> 6 metadata/practice_run.tsv <span class="kw">|</span> <span class="fu">tr</span> <span class="st">';'</span> <span class="st">'\n'</span> <span class="kw">|</span> <span class="fu">xargs</span> <span class="at">-n</span> 1 basename<span class="op">)</span> <span class="dt">\</span></span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">|</span> <span class="fu">sed</span> <span class="st">'s|\t|  raw/|'</span> <span class="op">&gt;</span> metadata/md5sums_practice.txt</span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a><span class="fu">md5sum</span> <span class="at">-c</span> metadata/md5sums_practice.txt</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>raw/ERR8025474_1.fastq.gz: OK
+raw/ERR8025474_2.fastq.gz: OK</code></pre>
+<p><strong>4.</strong> It holds 1,032,267 pairs:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb49"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="bu">echo</span> <span class="va">$((</span> <span class="va">$(</span><span class="fu">zcat</span> raw/ERR8025474_1.fastq.gz <span class="kw">|</span> <span class="fu">wc</span> <span class="at">-l</span><span class="va">)</span> <span class="op">/</span> <span class="dv">4</span> <span class="va">))</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>1032267</code></pre>
+<p><code>_2</code> holds the same number. As with ERR8025410, ENA’s 2,064,534 counts both reads of every pair: 2 × 1,032,267. Hold on to the instrument label too: <a href="../../../tutorials/command-line/read-quality-control/index.html">Part 4</a>’s exercise shows that the reads themselves tell a different story.</p>
+</div>
+</div>
+</div>
 </section>
 </section>
 <section id="going-further" class="level2">

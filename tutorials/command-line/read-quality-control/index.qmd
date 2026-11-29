@@ -326,6 +326,77 @@ Two pitfalls show up on this data. Counting reads still containing the Nextera a
 fastp avoids both by detecting the adapter itself and keeping pairs together, which is why this article uses it.
 :::
 
+::: {.callout-tip appearance="simple"}
+## Try it yourself: a fifth sample
+
+This one is yours to do on your own, on **ERR8025474**, the sample downloaded in [Part 2](../finding-and-downloading-public-data/index.qmd)'s exercise.
+
+1. Run FastQC on its two raw files, then use the `summary.txt` loop from section 2 to list anything that isn't a pass. Which flags does it raise? Does it look like the 151-base runs or the 251-base runs?
+2. One flag is for overrepresented sequences in read 1. Open that FastQC report: what is the sequence, and what does FastQC think it is?
+3. Trim it with `trim.sh`, run FastQC on the trimmed files, and rerun the combined MultiQC command from section 5. Which adapter did fastp find, and is it the same one as in ERR8025690 and ERR8025744? What percentage of reads did fastp keep?
+4. Did this sample need trimming?
+5. Print the name of its first read with `zcat raw/ERR8025474_1.fastq.gz | head -n 1`, and compare it with ERR8025410's, shown in [Part 3](../bioinformatics-file-formats/index.qmd#fastq-reads-with-quality-scores). What do they have in common? ENA lists ERR8025410 as a NovaSeq 6000 run and ERR8025474 as a HiSeq 2000 run. Can both be right?
+:::
+
+::: {.callout-note appearance="simple" collapse="true" icon="false"}
+## Answers (open when you've tried)
+
+**1.** It raises only warnings, the same kinds as the clean 151-base runs:
+
+```{.bash}
+fastqc -t 8 --quiet --outdir qc/fastqc_raw raw/ERR8025474_*.fastq.gz
+for z in qc/fastqc_raw/ERR8025474_*_fastqc.zip; do
+  unzip -p "$z" '*/summary.txt'
+done | grep -v PASS
+```
+
+```{.text}
+WARN	Per base sequence content	ERR8025474_1.fastq.gz
+WARN	Overrepresented sequences	ERR8025474_1.fastq.gz
+WARN	Per base sequence content	ERR8025474_2.fastq.gz
+```
+
+Its GC content is 65% and about 7% of its reads are duplicates, both in line with ERR8025420. Per base sequence content warns for the reason given in section 2: the first few bases of each read are uneven.
+
+**2.** The sequence is `GATCGGAAGAGCACACGTCTGAACTCCAGTCAC…`. FastQC matches it to "TruSeq Adapter, Index 7", and it makes up 0.1% of the reads. These are reads that are almost entirely adapter, from fragments so short there was hardly any DNA between the adapters. ERR8025410 has the same sequence.
+
+**3.** fastp found the **TruSeq** adapters, not the Nextera adapters of the 251-base runs, so this library was made a different way. The trimming log shows it:
+
+```{.text}
+Detecting adapter sequence for read1...
+>Nextera_LMP_Read1_External_Adapter | >Illumina Multiplexing Index Sequencing Primer
+GATCGGAAGAGCACACGTCTGAACTCCAGTCAC
+
+Detecting adapter sequence for read2...
+>Illumina TruSeq Adapter Read 2
+AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT
+```
+
+The first line lists possible names for the read 1 sequence, and the sequence is TruSeq's (compare the overrepresented sequence in question 2). In the MultiQC report, ERR8025474 now appears next to the other four. fastp kept **94.0%** of its reads and found adapter in **1.5%** of them, against 77–82% for the 251-base runs. `trim.sh` skipped the four samples it had already done.
+
+**4.** Hardly. It had no failures, little adapter and good quality, and trimming changed little. After trimming, FastQC warns only for per base sequence content and, as expected, sequence length distribution. Trimming is still worth running, because the same script then treats every sample the same way. A sample this clean is also a useful comparison: it shows what a good run looks like next to a problem one.
+
+**5.** No. Both samples came from the same instrument:
+
+```{.text}
+@ERR8025474.1 NS500500:31:HY22KAFXX:1:11101:10002:9992/1
+@ERR8025410.1 NS500500:19:HFFWJAFXX:1:11101:10004:7212/1
+```
+
+After ENA's own label (`ERR8025474.1`), each name is the one the sequencer gave the read, made of fields separated by colons. Illumina documents what each field means [@illumina2026fastq]:
+
+| Field | ERR8025410 | ERR8025474 | Meaning |
+|---|---|---|---|
+| 1 | `NS500500` | `NS500500` | Instrument ID |
+| 2 | `19` | `31` | Run number on that instrument |
+| 3 | `HFFWJAFXX` | `HY22KAFXX` | Flow cell ID |
+| 4–7 | `1:11101:…` | `1:11101:…` | Lane, tile, and the read's position on the flow cell |
+
+: The two read names, field by field {#tbl-read-names}
+
+They came from one machine, on different runs and flow cells, and one machine can't be both a NovaSeq 6000 and a HiSeq 2000. So at least one of ENA's labels is wrong. People type the metadata in when they submit the data, but the sequencer writes the read names itself. When the two disagree, trust the data, and don't choose or group samples by a label you haven't checked.
+:::
+
 ## Quick reference
 
 | Task | Command |

@@ -34,6 +34,8 @@ micromamba activate formats
 ```
 
 The first time, create the environment with `micromamba create -n formats samtools seqkit bcftools htslib` (`htslib` provides `tabix` and `bgzip`). You'll need the reads and reference genome downloaded in Part 2, and the example files below. Every command below runs from `~/tb-project`; `pwd` shows where you are.
+
+Nothing in this part changes your data or is needed later: the commands are for looking inside files. Running them as you read is the best way to learn what each format looks like.
 :::
 
 ::: {.callout-note appearance="simple"}

@@ -464,6 +464,75 @@ tb-project/
 
 Treat `raw/` as read-only from now on: every later step writes new files elsewhere. `chmod a-w raw/*` removes write permission, so an accidental `>` or `rm` fails instead of destroying the data.
 
+::: {.callout-tip appearance="simple"}
+## Try it yourself: a fifth sample
+
+Everything above has worked answers. This one is yours to do on your own. Later parts of the series use this sample for their own exercises, so keep it.
+
+1. Adapt the `awk` command from "Choose the runs" to find the **smallest run listed as Illumina HiSeq 2000**. Which run is it, and how many reads does ENA list for it? Save its row as `metadata/practice_run.tsv`.
+2. Download its two FASTQ files into `raw/`, using the links in that row.
+3. Make a checksum list for the two files, as in section 5, and check them. Save the list as `metadata/md5sums_practice.txt` so the original list stays as it was.
+4. How many read pairs does the run hold? How does that fit with ENA's read count?
+:::
+
+::: {.callout-note appearance="simple" collapse="true" icon="false"}
+## Answers (open when you've tried)
+
+**1.** It's ERR8025474, with 2,064,534 reads. Change the instrument name, and keep only the first row:
+
+```{.bash}
+awk -F '\t' '$2 == "Illumina HiSeq 2000"' metadata/PRJEB43283_runs.tsv \
+  | sort -t $'\t' -k 3,3n | head -n 1 > metadata/practice_run.tsv
+cut -f 1-4 metadata/practice_run.tsv
+```
+
+```{.text}
+ERR8025474	Illumina HiSeq 2000	2064534	311744634
+```
+
+**2.** It's the same loop as in section 4, reading `practice_run.tsv`:
+
+```{.bash}
+cut -f 6 metadata/practice_run.tsv | tr ';' '\n' | while read -r url; do
+  curl -sS -o "raw/$(basename "$url")" "https://$url"
+done
+ls -lh raw/ERR8025474*
+```
+
+```{.text}
+-rw-rw-r-- 1 devon devon 94M Nov 29 19:02 raw/ERR8025474_1.fastq.gz
+-rw-rw-r-- 1 devon devon 95M Nov 29 19:04 raw/ERR8025474_2.fastq.gz
+```
+
+If you made `raw/` read-only with `chmod a-w raw/*`, this still works: that command protects the files already there, not the folder.
+
+**3.** It's the same `paste` command as in section 5:
+
+```{.bash}
+paste <(cut -f 5 metadata/practice_run.tsv | tr ';' '\n') \
+      <(cut -f 6 metadata/practice_run.tsv | tr ';' '\n' | xargs -n 1 basename) \
+  | sed 's|\t|  raw/|' > metadata/md5sums_practice.txt
+md5sum -c metadata/md5sums_practice.txt
+```
+
+```{.text}
+raw/ERR8025474_1.fastq.gz: OK
+raw/ERR8025474_2.fastq.gz: OK
+```
+
+**4.** It holds 1,032,267 pairs:
+
+```{.bash}
+echo $(( $(zcat raw/ERR8025474_1.fastq.gz | wc -l) / 4 ))
+```
+
+```{.text}
+1032267
+```
+
+`_2` holds the same number. As with ERR8025410, ENA's 2,064,534 counts both reads of every pair: 2 × 1,032,267. Hold on to the instrument label too: [Part 4](../read-quality-control/index.qmd)'s exercise shows that the reads themselves tell a different story.
+:::
+
 ## Going further
 
 - **More PubMed fields:** `efetch -format abstract` prints readable abstracts; `xtract` can pull authors, journals and dates from `-format xml` for a literature table.

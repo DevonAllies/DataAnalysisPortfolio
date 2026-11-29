@@ -907,13 +907,124 @@ Table&nbsp;4: Read 1 of ERR8025690 after each approach
 </div>
 </div>
 </div>
+<div class="callout callout-style-simple callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Tip</span>Try it yourself: a fifth sample
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>This one is yours to do on your own, on <strong>ERR8025474</strong>, the sample downloaded in <a href="../../../tutorials/command-line/finding-and-downloading-public-data/index.html">Part 2</a>’s exercise.</p>
+<ol type="1">
+<li>Run FastQC on its two raw files, then use the <code>summary.txt</code> loop from section 2 to list anything that isn’t a pass. Which flags does it raise? Does it look like the 151-base runs or the 251-base runs?</li>
+<li>One flag is for overrepresented sequences in read 1. Open that FastQC report: what is the sequence, and what does FastQC think it is?</li>
+<li>Trim it with <code>trim.sh</code>, run FastQC on the trimmed files, and rerun the combined MultiQC command from section 5. Which adapter did fastp find, and is it the same one as in ERR8025690 and ERR8025744? What percentage of reads did fastp keep?</li>
+<li>Did this sample need trimming?</li>
+<li>Print the name of its first read with <code>zcat raw/ERR8025474_1.fastq.gz | head -n 1</code>, and compare it with ERR8025410’s, shown in <a href="../../../tutorials/command-line/bioinformatics-file-formats/index.html#fastq-reads-with-quality-scores">Part 3</a>. What do they have in common? ENA lists ERR8025410 as a NovaSeq 6000 run and ERR8025474 as a HiSeq 2000 run. Can both be right?</li>
+</ol>
+</div>
+</div>
+<div class="callout callout-style-simple callout-note no-icon callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-8-contents" aria-controls="callout-8" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon no-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Answers (open when you’ve tried)
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-8" class="callout-8-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p><strong>1.</strong> It raises only warnings, the same kinds as the clean 151-base runs:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb17"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">fastqc</span> <span class="at">-t</span> 8 <span class="at">--quiet</span> <span class="at">--outdir</span> qc/fastqc_raw raw/ERR8025474_<span class="pp">*</span>.fastq.gz</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> z <span class="kw">in</span> qc/fastqc_raw/ERR8025474_<span class="pp">*</span>_fastqc.zip<span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">unzip</span> <span class="at">-p</span> <span class="st">"</span><span class="va">$z</span><span class="st">"</span> <span class="st">'*/summary.txt'</span></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span> <span class="kw">|</span> <span class="fu">grep</span> <span class="at">-v</span> PASS</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<pre class="text"><code>WARN    Per base sequence content   ERR8025474_1.fastq.gz
+WARN    Overrepresented sequences   ERR8025474_1.fastq.gz
+WARN    Per base sequence content   ERR8025474_2.fastq.gz</code></pre>
+<p>Its GC content is 65% and about 7% of its reads are duplicates, both in line with ERR8025420. Per base sequence content warns for the reason given in section 2: the first few bases of each read are uneven.</p>
+<p><strong>2.</strong> The sequence is <code>GATCGGAAGAGCACACGTCTGAACTCCAGTCAC…</code>. FastQC matches it to “TruSeq Adapter, Index 7”, and it makes up 0.1% of the reads. These are reads that are almost entirely adapter, from fragments so short there was hardly any DNA between the adapters. ERR8025410 has the same sequence.</p>
+<p><strong>3.</strong> fastp found the <strong>TruSeq</strong> adapters, not the Nextera adapters of the 251-base runs, so this library was made a different way. The trimming log shows it:</p>
+<pre class="text"><code>Detecting adapter sequence for read1...
+&gt;Nextera_LMP_Read1_External_Adapter | &gt;Illumina Multiplexing Index Sequencing Primer
+GATCGGAAGAGCACACGTCTGAACTCCAGTCAC
+
+Detecting adapter sequence for read2...
+&gt;Illumina TruSeq Adapter Read 2
+AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGT</code></pre>
+<p>The first line lists possible names for the read 1 sequence, and the sequence is TruSeq’s (compare the overrepresented sequence in question 2). In the MultiQC report, ERR8025474 now appears next to the other four. fastp kept <strong>94.0%</strong> of its reads and found adapter in <strong>1.5%</strong> of them, against 77–82% for the 251-base runs. <code>trim.sh</code> skipped the four samples it had already done.</p>
+<p><strong>4.</strong> Hardly. It had no failures, little adapter and good quality, and trimming changed little. After trimming, FastQC warns only for per base sequence content and, as expected, sequence length distribution. Trimming is still worth running, because the same script then treats every sample the same way. A sample this clean is also a useful comparison: it shows what a good run looks like next to a problem one.</p>
+<p><strong>5.</strong> No.&nbsp;Both samples came from the same instrument:</p>
+<pre class="text"><code>@ERR8025474.1 NS500500:31:HY22KAFXX:1:11101:10002:9992/1
+@ERR8025410.1 NS500500:19:HFFWJAFXX:1:11101:10004:7212/1</code></pre>
+<p>After ENA’s own label (<code>ERR8025474.1</code>), each name is the one the sequencer gave the read, made of fields separated by colons. Illumina documents what each field means <span class="citation" data-cites="illumina2026fastq">(<a href="#ref-illumina2026fastq" role="doc-biblioref">Illumina, 2026</a>)</span>:</p>
+<div id="tbl-read-names" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-read-names-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;5: The two read names, field by field
+</figcaption>
+<div aria-describedby="tbl-read-names-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>ERR8025410</th>
+<th>ERR8025474</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td><code>NS500500</code></td>
+<td><code>NS500500</code></td>
+<td>Instrument ID</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td><code>19</code></td>
+<td><code>31</code></td>
+<td>Run number on that instrument</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td><code>HFFWJAFXX</code></td>
+<td><code>HY22KAFXX</code></td>
+<td>Flow cell ID</td>
+</tr>
+<tr class="even">
+<td>4–7</td>
+<td><code>1:11101:…</code></td>
+<td><code>1:11101:…</code></td>
+<td>Lane, tile, and the read’s position on the flow cell</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>They came from one machine, on different runs and flow cells, and one machine can’t be both a NovaSeq 6000 and a HiSeq 2000. So at least one of ENA’s labels is wrong. People type the metadata in when they submit the data, but the sequencer writes the read names itself. When the two disagree, trust the data, and don’t choose or group samples by a label you haven’t checked.</p>
+</div>
+</div>
+</div>
 </section>
 <section id="quick-reference" class="level2">
 <h2 class="anchored" data-anchor-id="quick-reference">Quick reference</h2>
 <div id="tbl-reference" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
 <figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-reference-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-Table&nbsp;5: The commands in this article
+Table&nbsp;6: The commands in this article
 </figcaption>
 <div aria-describedby="tbl-reference-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
@@ -983,6 +1094,9 @@ Chen, S., Zhou, Y., Chen, Y. and Gu, J., 2018. Fastp: An ultra-fast all-in-one <
 </div>
 <div id="ref-ewels2016" class="csl-entry" role="listitem">
 Ewels, P., Magnusson, M., Lundin, S. and Käller, M., 2016. <span>MultiQC</span>: Summarize analysis results for multiple tools and samples in a single report. <em>Bioinformatics</em>, 32(19), pp.3047–3048. https://doi.org/<a href="https://doi.org/10.1093/bioinformatics/btw354">10.1093/bioinformatics/btw354</a>.
+</div>
+<div id="ref-illumina2026fastq" class="csl-entry" role="listitem">
+Illumina, 2026. <em><span>FASTQ</span> files</em>. Available at: &lt;<a href="https://help.basespace.illumina.com/files-used-by-basespace/fastq-files">https://help.basespace.illumina.com/files-used-by-basespace/fastq-files</a>&gt;.
 </div>
 </div>
 
