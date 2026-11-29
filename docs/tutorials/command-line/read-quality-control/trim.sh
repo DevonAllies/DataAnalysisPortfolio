@@ -7,9 +7,9 @@ shopt -s nullglob
 THREADS=8
 mkdir -p trimmed qc/fastp
 
-# Stop with a clear message if fastp isn't available (usually: the qc environment isn't active)
+# Stop with a clear message if fastp isn't available (usually: the environment that has it isn't active)
 if ! command -v fastp > /dev/null; then
-  echo "fastp not found. Activate its environment first: micromamba activate qc" >&2
+  echo "fastp not found. Activate the environment that has it first (in this series: micromamba activate qc)" >&2
   exit 1
 fi
 

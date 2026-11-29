@@ -492,6 +492,7 @@ div.csl-indent {
 <p>The three tools go in their own environment (see <a href="../../../tutorials/command-line/command-line-for-biologists/index.html#install-software-and-set-up-environments">Part 1</a> on why):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">micromamba</span> create <span class="at">-n</span> qc fastqc multiqc fastp</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">micromamba</span> activate qc</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>If you already have these tools in another environment, activate that one instead: the commands only need the tools to be found.</p>
 <p>Every output shown was saved from a real run on 20 November 2026 with FastQC 0.13.0, MultiQC 1.35 and fastp 1.4.0, run from the <code>~/tb-project</code> folder set up in Part 2.</p>
 </div>
 </div>
@@ -702,7 +703,7 @@ CTGTCTCTTATACACATCTGACGCTGCCGACGA</code></pre>
 <p>For all four samples, the same command goes in a loop, written as a script. Part 5 builds a script like this one line by line, for alignment:</p>
 <p><a href="trim.sh" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> Download trim.sh</a></p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="sourceCode bash code-with-copy"><code class="sourceCode bash"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">bash</span> scripts/trim.sh</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>fastp’s messages go to a log file per sample (<code>qc/fastp/&lt;sample&gt;.fastp.log</code>), so the screen shows only one line per sample. If something goes wrong, the script stops and says which log to read. If fastp can’t be found at all, it tells you to activate the <code>qc</code> environment: running the script from another environment is the most common reason it stops after the first sample.</p>
+<p>fastp’s messages go to a log file per sample (<code>qc/fastp/&lt;sample&gt;.fastp.log</code>), so the screen shows only one line per sample. If something goes wrong, the script stops and says which log to read. If fastp can’t be found at all, it tells you to activate the environment that has it: running the script from an environment without fastp is the most common reason it stops.</p>
 <p>The four samples take about a minute. From the <code>--json</code> reports, this is what fastp did:</p>
 <div id="tbl-fastp" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">

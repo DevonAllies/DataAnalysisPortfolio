@@ -51,6 +51,8 @@ micromamba create -n qc fastqc multiqc fastp
 micromamba activate qc
 ```
 
+If you already have these tools in another environment, activate that one instead: the commands only need the tools to be found.
+
 Every output shown was saved from a real run on 20 November 2026 with FastQC 0.13.0, MultiQC 1.35 and fastp 1.4.0, run from the `~/tb-project` folder set up in Part 2.
 :::
 
@@ -221,7 +223,7 @@ For all four samples, the same command goes in a loop, written as a script. Part
 bash scripts/trim.sh
 ```
 
-fastp's messages go to a log file per sample (`qc/fastp/<sample>.fastp.log`), so the screen shows only one line per sample. If something goes wrong, the script stops and says which log to read. If fastp can't be found at all, it tells you to activate the `qc` environment: running the script from another environment is the most common reason it stops after the first sample.
+fastp's messages go to a log file per sample (`qc/fastp/<sample>.fastp.log`), so the screen shows only one line per sample. If something goes wrong, the script stops and says which log to read. If fastp can't be found at all, it tells you to activate the environment that has it: running the script from an environment without fastp is the most common reason it stops.
 
 The four samples take about a minute. From the `--json` reports, this is what fastp did:
 
