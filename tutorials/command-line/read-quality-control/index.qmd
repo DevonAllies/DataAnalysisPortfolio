@@ -1,0 +1,346 @@
+---
+title: "Checking and cleaning sequencing reads: FastQC, MultiQC and fastp"
+subtitle: "Find problems in raw reads before they reach an analysis, and trim them away, on real tuberculosis data with a real problem"
+author: "Devon Allies"
+date: 2026-11-29
+description: "Read quality control from the command line: running FastQC on paired FASTQ files, reading its pass, warn and fail results, combining reports with MultiQC, trimming adapters, poly-A tails and low-quality ends with fastp, and checking the result. Includes the equivalent Trimmomatic command and two of its pitfalls. Worked through on public Mycobacterium tuberculosis data."
+categories: [Command line, Bioinformatics, Tuberculosis]
+series: command-line
+series-part: 4
+bibliography: references.bib
+csl: ../../../assets/csl/harvard-anglia-ruskin-university.csl
+filters:
+  - ../../../assets/lua/series.lua
+toc: true
+toc-depth: 2
+toc-location: left
+resources:
+  - trim.sh   # download button in section 4
+---
+
+A sequencer always produces *something*. Whether it's usable is a separate question, and one to answer before the reads go anywhere else, because problems in raw reads don't cause errors later on: they quietly change the results. This article checks the four runs downloaded in [Part 2](../finding-and-downloading-public-data/index.qmd), finds a real problem in two of them, fixes it, and checks the fix.
+
+Three tools do the work:
+
+- **FastQC** [@andrews2010] reports on one FASTQ file: quality along the reads, GC content, adapters and more.
+- **MultiQC** [@ewels2016] gathers many reports into one page, so samples can be compared side by side.
+- **fastp** [@chen2018] trims adapters and low-quality ends, drops reads that end up too short, and reports what it did.
+
+It builds on the quality scores from [Part 3](../bioinformatics-file-formats/index.qmd#quality-scores) and the loops from [Part 1](../command-line-for-biologists/index.qmd).
+
+::: {.callout-tip appearance="simple"}
+## Before you start
+
+Open a terminal, go into the project folder from [Part 2](../finding-and-downloading-public-data/index.qmd#set-up-a-project-folder), and activate this part's tools:
+
+```{.bash}
+cd ~/tb-project
+micromamba activate qc
+```
+
+The first time, create the environment as shown in the next box. You'll need the raw reads downloaded in Part 2, in `raw/`. Every command below runs from `~/tb-project`; `pwd` shows where you are.
+:::
+
+::: {.callout-note appearance="simple"}
+## Set-up and output
+
+The three tools go in their own environment (see [Part 1](../command-line-for-biologists/index.qmd#install-software-and-set-up-environments) on why):
+
+```{.bash}
+micromamba create -n qc fastqc multiqc fastp
+micromamba activate qc
+```
+
+Every output shown was saved from a real run on 20 November 2026 with FastQC 0.13.0, MultiQC 1.35 and fastp 1.4.0, run from the `~/tb-project` folder set up in Part 2.
+:::
+
+## 1. Run FastQC
+
+FastQC takes any number of FASTQ files and writes a report for each. `-t 8` processes eight files at once, and `--outdir` says where the reports go (the folder must exist first):
+
+```{.bash}
+mkdir -p qc/fastqc_raw
+fastqc -t 8 --outdir qc/fastqc_raw raw/*.fastq.gz
+```
+
+The eight files take about 25 seconds. Each gets two outputs:
+
+```{.bash}
+ls qc/fastqc_raw | head -n 4
+```
+
+```{.text}
+ERR8025410_1_fastqc.html
+ERR8025410_1_fastqc.zip
+ERR8025410_2_fastqc.html
+ERR8025410_2_fastqc.zip
+```
+
+The `.html` file is the report to open in a browser. The `.zip` holds the same results as text, which is what other tools (and the command line) read.
+
+To open a report, double-click the `.html` file in your file manager, or open it in your default browser from the command line:
+
+| System | Command |
+|---|---|
+| Ubuntu and other Linux | `xdg-open qc/fastqc_raw/ERR8025410_1_fastqc.html` |
+| macOS | `open qc/fastqc_raw/ERR8025410_1_fastqc.html` |
+| Windows (WSL) | `explorer.exe "$(wslpath -w qc/fastqc_raw/ERR8025410_1_fastqc.html)"` |
+
+: Opening an HTML report from the command line {#tbl-open-report}
+
+On WSL, `wslpath -w` turns the Linux path into one Windows understands. To find the files by double-clicking instead, `explorer.exe .` opens the current folder in Windows File Explorer.
+
+::: {.callout-warning appearance="simple"}
+## `-o` no longer works in FastQC 0.13
+
+Most tutorials write `fastqc -o folder`. In FastQC 0.13, the version Bioconda now installs, that fails with `fastqc: error: unrecognized arguments: -o`. Use the long form, `--outdir`, which works in every version.
+:::
+
+## 2. Read the results
+
+Each report has a series of modules, each marked **pass**, **warn** or **fail**. The marks come from fixed thresholds that suit a typical whole-genome library; FastQC doesn't know what your experiment should look like, so a warning is a prompt to look, not a verdict. Every zip contains a `summary.txt` with one line per module, so a loop can collect the ones that aren't a pass, across all files at once:
+
+```{.bash}
+for z in qc/fastqc_raw/*_fastqc.zip; do
+  unzip -p "$z" '*/summary.txt'
+done | grep -v PASS
+```
+
+```{.text}
+WARN	Per base sequence content	ERR8025410_1.fastq.gz
+WARN	Overrepresented sequences	ERR8025410_1.fastq.gz
+WARN	Per base sequence content	ERR8025410_2.fastq.gz
+WARN	Per base sequence content	ERR8025420_1.fastq.gz
+WARN	Per base sequence content	ERR8025420_2.fastq.gz
+WARN	Overrepresented sequences	ERR8025420_2.fastq.gz
+FAIL	Per base sequence quality	ERR8025690_1.fastq.gz
+FAIL	Per base sequence content	ERR8025690_1.fastq.gz
+FAIL	Per sequence GC content	ERR8025690_1.fastq.gz
+FAIL	Adapter Content	ERR8025690_1.fastq.gz
+FAIL	Per base sequence quality	ERR8025690_2.fastq.gz
+WARN	Per tile sequence quality	ERR8025690_2.fastq.gz
+FAIL	Per base sequence content	ERR8025690_2.fastq.gz
+FAIL	Per sequence GC content	ERR8025690_2.fastq.gz
+FAIL	Adapter Content	ERR8025690_2.fastq.gz
+FAIL	Per base sequence quality	ERR8025744_1.fastq.gz
+FAIL	Per base sequence content	ERR8025744_1.fastq.gz
+FAIL	Per sequence GC content	ERR8025744_1.fastq.gz
+FAIL	Adapter Content	ERR8025744_1.fastq.gz
+FAIL	Per base sequence quality	ERR8025744_2.fastq.gz
+FAIL	Per base sequence content	ERR8025744_2.fastq.gz
+FAIL	Per sequence GC content	ERR8025744_2.fastq.gz
+WARN	Overrepresented sequences	ERR8025744_2.fastq.gz
+FAIL	Adapter Content	ERR8025744_2.fastq.gz
+```
+
+`unzip -p` prints a file from inside a zip without unpacking it, and `'*/summary.txt'` matches it in whichever folder the zip uses. Two groups stand out at once: ERR8025410 and ERR8025420 have only warnings, while ERR8025690 and ERR8025744 fail four modules each, the same four in both reads. Those two are the runs with 251-base reads; the first two have 151-base reads.
+
+One of those failures is about **adapters**. These are short, known pieces of DNA joined to both ends of every DNA fragment when the library is prepared. They let the fragments attach to the sequencer and give the sequencing reaction a fixed place to start reading. They aren't part of the organism's genome, so any adapter that ends up in a read has to be removed before the reads are aligned. In Nextera libraries, like these, an enzyme (a transposase) cuts the DNA and adds the adapters in one step.
+
+The modules that matter here, with what each report shows:
+
+| Module | 151-base runs | 251-base runs | What it means |
+|---|---|---|---|
+| Adapter Content | Pass (at most 0.5%) | **Fail**: Nextera adapter in 73–78% of reads by base 240 | Reads run past the end of their DNA fragment into the adapter |
+| Per base sequence quality | Pass | **Fail**: mean quality about 38 early on, about 21 by base 210 | The ends of long reads are unreliable |
+| Per sequence GC content | Pass (65%) | **Fail** (50–53%) | Something other than *M. tuberculosis* DNA is in the reads |
+| Per base sequence content | Warn | Fail | Uneven base composition at the read starts; common, see below |
+
+: FastQC results for the four raw runs (read 1 shown; read 2 is similar). The adapter and quality figures are from each report's data tables. {#tbl-fastqc-raw}
+
+The three failures tell one story. The *M. tuberculosis* genome is about 65% G and C [@cole1998], which is what the 151-base runs show. In the 251-base runs, much of each read isn't TB DNA at all: the DNA fragments in those libraries are short, so the sequencer reads through the end of the fragment and into the adapter, and then into a poly-A tail (FastQC finds poly-A in 52–64% of reads by base 240). That added sequence pulls the GC down, and the read ends lose quality.
+
+Not every flag needs action. **Per base sequence content** checks that A, C, G and T are evenly mixed at each position; library preparation methods that fragment DNA with enzymes or transposases commonly leave a bias in the first few bases, so this module often warns or fails for good libraries. **Overrepresented sequences** at the warning level, in a bacterial genome with repeated elements, is similar. The skill FastQC teaches is telling these apart from flags that matter.
+
+## 3. Compare samples with MultiQC
+
+With eight reports, opening each in turn is slow and makes comparisons hard. MultiQC searches folders for the output of many common bioinformatics tools and combines them into one interactive page:
+
+```{.bash}
+cd qc
+multiqc fastqc_raw -o multiqc_raw -n multiqc_raw
+cd ..
+```
+
+```{.text}
+       file_search | Search path: /…/qc/fastqc_raw
+            fastqc | Found 8 reports
+     write_results | Data        : multiqc_raw/multiqc_raw_data
+     write_results | Report      : multiqc_raw/multiqc_raw.html
+           multiqc | MultiQC complete
+```
+
+Open `qc/multiqc_raw/multiqc_raw.html` the same way as the FastQC reports (@tbl-open-report), for example `xdg-open qc/multiqc_raw/multiqc_raw.html` on Linux. Each FastQC module becomes one plot with every sample on it, and a heatmap at the end shows every pass, warn and fail at once. The two pairs of runs separate clearly in the adapter, quality and GC plots.
+
+::: {.callout-tip appearance="simple"}
+## Reading the report
+
+[Reading a MultiQC report](../../../writing/reading-a-multiqc-report/index.qmd) goes through this report one section at a time, using these same four samples: what each table and plot shows, what a good library looks like, and which flags need action. Keep it open next to your own report.
+:::
+
+## 4. Trim with fastp
+
+fastp reads each pair of files, cleans the reads and writes new files, leaving the originals untouched. For one sample:
+
+```{.bash}
+mkdir -p trimmed qc/fastp
+fastp \
+  -i raw/ERR8025690_1.fastq.gz -I raw/ERR8025690_2.fastq.gz \
+  -o trimmed/ERR8025690_1.fastq.gz -O trimmed/ERR8025690_2.fastq.gz \
+  --detect_adapter_for_pe \
+  --trim_poly_x \
+  --cut_tail --cut_tail_mean_quality 20 \
+  --length_required 50 \
+  --thread 8 \
+  --html qc/fastp/ERR8025690.fastp.html --json qc/fastp/ERR8025690.fastp.json
+```
+
+- `-i`/`-I` are the input pair and `-o`/`-O` the output pair.
+- `--detect_adapter_for_pe` finds the adapter by overlapping each pair of reads: where the fragment is shorter than the reads, the two reads overlap completely and whatever sticks out past the overlap is adapter. No adapter file is needed.
+- `--trim_poly_x` removes runs of a single base (such as the poly-A) from the read ends.
+- `--cut_tail` trims the end of each read back to where the average quality over a 4-base window reaches 20.
+- `--length_required 50` drops reads shorter than 50 bases after trimming. A pair is kept or dropped together, so the two output files stay in step.
+
+fastp prints what it found. It identified the adapters on its own, and they're the Nextera transposase sequences FastQC flagged:
+
+```{.text}
+Detecting adapter sequence for read1...
+>I7_Nextera_Transposase_1 | >Trans2_rc | >I7_Nextera_Transposase_1 | >Trans2_rc
+CTGTCTCTTATACACATCTCCGAGCCCACGAGAC
+
+Detecting adapter sequence for read2...
+>I5_Nextera_Transposase_1 | >Trans1_rc | >I5_Nextera_Transposase_1 | >Trans1_rc
+CTGTCTCTTATACACATCTGACGCTGCCGACGA
+```
+
+For all four samples, the same command goes in a loop, written as a script. Part 5 builds a script like this one line by line, for alignment:
+
+[<i class="bi bi-download"></i> Download trim.sh](trim.sh){.btn .btn-sm .btn-outline-primary}
+
+```{.bash}
+bash scripts/trim.sh
+```
+
+fastp's messages go to a log file per sample (`qc/fastp/<sample>.fastp.log`), so the screen shows only one line per sample. If something goes wrong, the script stops and says which log to read. If fastp can't be found at all, it tells you to activate the `qc` environment: running the script from another environment is the most common reason it stops after the first sample.
+
+The four samples take about a minute. From the `--json` reports, this is what fastp did:
+
+| Sample | Read length | Reads kept | Bases kept | Mean length after | GC before → after | Bases ≥ Q30 before → after |
+|---|---|---|---|---|---|---|
+| ERR8025410 | 151 | 95.7% | 95.4% | 150 | 65.0 → 65.0% | 86 → 88% |
+| ERR8025420 | 151 | 95.1% | 94.7% | 150 | 65.5 → 65.5% | 87 → 88% |
+| ERR8025690 | 251 | 90.7% | 56.1% | 155 | 52.8 → **64.3%** | 64 → 85% |
+| ERR8025744 | 251 | 88.5% | 51.4% | 145 | 50.3 → **64.3%** | 63 → 87% |
+
+: fastp results for each sample (both reads together; "reads kept" counts reads, so a dropped pair is two reads). {#tbl-fastp}
+
+The good runs are hardly touched: 95% of their reads and bases survive. The 251-base runs keep most of their reads but lose nearly half their bases, which were adapter, poly-A and low-quality ends, and their GC content moves to the genome's value. What's left is *M. tuberculosis* DNA.
+
+::: {.callout-warning appearance="simple"}
+## Check what trimming throws away
+
+My first version of this script used `--cut_right` instead of `--cut_tail`. It cuts a read at the *first* low-quality window anywhere along it and discards everything after, and it dropped 16% of the reads from the *good* runs as too short. `--cut_tail` only trims from the end inward and keeps 95.7%. A trimming setting can quietly discard good data, so always compare the "before" and "after" numbers in the report, especially for samples that looked fine to begin with.
+:::
+
+## 5. Check the result
+
+Trimming is a change to the data, so check it the same way: FastQC on the trimmed files, then one MultiQC report with everything in it. Raw and trimmed files have the same names, which would make MultiQC overwrite one set with the other. `--dirs` adds each file's folder name to its label, and `--dirs-depth 1` uses only the folder it's directly in (`fastqc_raw` or `fastqc_trimmed`), not the whole path:
+
+```{.bash}
+mkdir -p qc/fastqc_trimmed
+fastqc -t 8 --quiet --outdir qc/fastqc_trimmed trimmed/*.fastq.gz
+cd qc
+multiqc --dirs --dirs-depth 1 fastqc_raw fastqc_trimmed fastp -o multiqc_all -n multiqc_report
+cd ..
+```
+
+```{.text}
+             fastp | Found 4 reports
+            fastqc | Found 16 reports
+     write_results | Report      : multiqc_all/multiqc_report.html
+```
+
+The same loop as before, on the trimmed reports:
+
+```{.text}
+WARN	Per base sequence content	ERR8025410_1.fastq.gz
+WARN	Sequence Length Distribution	ERR8025410_1.fastq.gz
+WARN	Per base sequence content	ERR8025410_2.fastq.gz
+WARN	Sequence Length Distribution	ERR8025410_2.fastq.gz
+WARN	Per base sequence content	ERR8025420_1.fastq.gz
+WARN	Sequence Length Distribution	ERR8025420_1.fastq.gz
+WARN	Per base sequence content	ERR8025420_2.fastq.gz
+WARN	Sequence Length Distribution	ERR8025420_2.fastq.gz
+WARN	Per base sequence quality	ERR8025690_1.fastq.gz
+WARN	Per base sequence content	ERR8025690_1.fastq.gz
+WARN	Sequence Length Distribution	ERR8025690_1.fastq.gz
+WARN	Per base sequence quality	ERR8025690_2.fastq.gz
+FAIL	Per tile sequence quality	ERR8025690_2.fastq.gz
+WARN	Per base sequence content	ERR8025690_2.fastq.gz
+WARN	Sequence Length Distribution	ERR8025690_2.fastq.gz
+WARN	Per base sequence quality	ERR8025744_1.fastq.gz
+FAIL	Per base sequence content	ERR8025744_1.fastq.gz
+WARN	Sequence Length Distribution	ERR8025744_1.fastq.gz
+WARN	Per base sequence quality	ERR8025744_2.fastq.gz
+FAIL	Per base sequence content	ERR8025744_2.fastq.gz
+WARN	Sequence Length Distribution	ERR8025744_2.fastq.gz
+```
+
+Adapter Content and GC content now **pass for all eight files**, and per-base quality has gone from fail to warn for the 251-base runs. The new "Sequence Length Distribution" warnings are expected: FastQC warns whenever reads aren't all the same length, which is exactly what trimming does. Per base sequence content still flags, for the reason given in section 2. One flag got worse: **Per tile sequence quality** for read 2 of ERR8025690 went from warn to fail. It compares areas (tiles) of the sequencer's flow cell, and trimming can't fix a problem with the flow cell itself; with about 85% of bases at Q30 or above after trimming, it's a note for the record rather than a reason to discard the sample.
+
+The trimmed reads in `trimmed/` are what the next step aligns, and `raw/` is unchanged.
+
+::: {.callout-tip appearance="simple" collapse="true"}
+## The same job with Trimmomatic
+
+Trimmomatic [@bolger2014] is the other widely used trimmer, and you'll meet it in many papers and older pipelines. Each step is written out in order, which makes it easy to follow:
+
+```{.bash}
+trimmomatic -Xmx4g PE -threads 8 \
+  raw/ERR8025690_1.fastq.gz raw/ERR8025690_2.fastq.gz \
+  trimmed/ERR8025690_1P.fastq.gz trimmed/ERR8025690_1U.fastq.gz \
+  trimmed/ERR8025690_2P.fastq.gz trimmed/ERR8025690_2U.fastq.gz \
+  ILLUMINACLIP:NexteraPE-PE.fa:2:30:10:2:True SLIDINGWINDOW:4:20 MINLEN:50
+```
+
+- `PE` is paired-end mode. It writes **four** files: the reads still in pairs (`1P`, `2P`, the ones to use) and reads whose mate was dropped (`1U`, `2U`).
+- `ILLUMINACLIP:NexteraPE-PE.fa:2:30:10:2:True` removes adapters listed in the file `NexteraPE-PE.fa` (Trimmomatic includes it; with Bioconda it's in the environment's `share/trimmomatic/adapters/` folder). The numbers are matching thresholds; the final `2:True` is explained below.
+- `SLIDINGWINDOW:4:20` cuts the read where the average quality over 4 bases drops below 20, and `MINLEN:50` drops reads shorter than 50.
+- `-Xmx4g` gives Java 4 GB of memory. Without it, the Bioconda version's 1 GB default ran out on these files and stopped with `java.lang.OutOfMemoryError: Java heap space`.
+
+Two pitfalls show up on this data. Counting reads still containing the Nextera adapter sequence (`CTGTCTCTTATACACATCT`) in read 1 of ERR8025690:
+
+| | Pairs kept | Mean length | Reads with adapter |
+|---|---|---|---|
+| Raw | | 251 | 806,491 |
+| Trimmomatic, **TruSeq3-PE.fa** (wrong file) | 86% | 175 | 699,376 |
+| Trimmomatic, NexteraPE-PE.fa, without `2:True` | 21% | 198 | |
+| Trimmomatic, NexteraPE-PE.fa, with `2:True` | 85% | 139 | 0 |
+| fastp | 91% | 155 | 143 |
+
+: Read 1 of ERR8025690 after each approach {#tbl-trimmomatic}
+
+1. **The adapter file must match the library.** `TruSeq3-PE.fa` appears in most Trimmomatic examples. Here it runs without any error and keeps 86% of pairs, but most of the adapter is still there. FastQC's Adapter Content module says which adapter to use.
+2. **`2:True` keeps both reads.** When a fragment is shorter than the reads, the two reads contain the same DNA, and by default Trimmomatic drops the second as redundant. That left only 21% of pairs intact. Adding `2:True` (keep both reads) keeps 85%.
+
+fastp avoids both by detecting the adapter itself and keeping pairs together, which is why this article uses it.
+:::
+
+## Quick reference
+
+| Task | Command |
+|---|---|
+| Quality report per file | `fastqc -t 8 --outdir qc/fastqc_raw raw/*.fastq.gz` |
+| Every warn and fail, all files | the `unzip -p` loop in section 2, ending in `grep -v PASS` |
+| One report for many | `multiqc folder -o out -n name` (`--dirs --dirs-depth 1` when names repeat) |
+| Trim a pair | `fastp -i R1 -I R2 -o out1 -O out2 --detect_adapter_for_pe` |
+| Remove poly-A/poly-G tails | `--trim_poly_x` |
+| Trim low-quality ends | `--cut_tail --cut_tail_mean_quality 20` |
+| Drop short reads | `--length_required 50` |
+
+: The commands in this article {#tbl-reference}
+
+## References
+
+::: {#refs}
+:::

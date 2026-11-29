@@ -1,0 +1,288 @@
+---
+title: "Reading a MultiQC report"
+subtitle: "What each table and plot shows, what a good library looks like, and which flags need action, worked through on a real report from four tuberculosis genomes"
+author: "Devon Allies"
+date: 2026-11-29
+description: "A section-by-section guide to a MultiQC report of FastQC and fastp results: finding your way around and using the toolbox, the General Statistics table, fastp's filtering and insert-size plots, every FastQC plot (quality, base content, GC, N content, length, duplication, overrepresented sequences, adapters) and the status heatmap, with FastQC's actual pass, warn and fail thresholds. Worked through on public Mycobacterium tuberculosis data before and after trimming."
+categories: [Bioinformatics, Quality control, Sequencing]
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+toc: true
+toc-depth: 2
+toc-location: left
+---
+
+The first time you open a MultiQC report, it's a long page of tables and plots full of coloured lines, and it isn't obvious where to look. This article goes through a real report, one section at a time. For each plot, it covers what the plot shows, what a good library looks like, and what this data shows.
+
+MultiQC [@ewels2016] doesn't analyse anything itself. It reads the output files of other tools (here FastQC [@andrews2010] and fastp [@chen2018]) and puts every sample side by side on one page. So reading a MultiQC report is really reading those tools' results, which makes problems in one sample easy to spot against the others.
+
+::: {.callout-note appearance="simple"}
+## The report used here
+
+The report comes from [Part 4 of the command-line series](../../tutorials/command-line/read-quality-control/index.qmd#compare-samples-with-multiqc), which shows how to make it. It holds three sets of results for four public *Mycobacterium tuberculosis* runs from a study in the Western Cape [@oostvogels2022]:
+
+- FastQC on the raw reads (`fastqc_raw`);
+- FastQC on the trimmed reads (`fastqc_trimmed`);
+- fastp's own reports from trimming (`fastp`).
+
+Two of the runs (ERR8025410 and ERR8025420) have 151-base reads and are clean. The other two (ERR8025690 and ERR8025744) have 251-base reads and a real problem.
+
+ENA's run table lists all four as sequenced on an Illumina NovaSeq 6000, but the reads themselves suggest otherwise:
+
+- the read names of ERR8025410 and ERR8025420 start with the same instrument name (`NS500500`);
+- the other two have different ones (`D00111` and `SND00105`);
+- the two pairs record quality differently (section 4).
+
+Metadata isn't always right, so where it matters, check it against the data. The report was made with MultiQC 1.35, FastQC 0.13.0 and fastp 1.4.0.
+
+Most plots below were saved with MultiQC's `--export` option, which writes every plot as an image. The two base-content plots in section 4 are FastQC's own images, which is what MultiQC opens when you click that section's heatmap. In the report itself, the plots are interactive.
+:::
+
+## 1. Finding your way around
+
+![The top of the report. The section menu is on the left, the toolbox icons are down the right-hand edge, and the General Statistics table comes first.](images/report-layout.png){#fig-layout}
+
+The report has the same layout every time (@fig-layout):
+
+- **The menu on the left** lists every section. General Statistics comes first, then one block per tool (here fastp, then FastQC), with Software Versions at the end.
+- **Each section starts with a short description** of the plot. Many sections also have a "Help" button with a longer explanation.
+- **The plots are interactive.** Hover over a line to see which file it belongs to and its value at that point. Click and drag to zoom in, and double-click to zoom out. Buttons above some plots switch between views, such as counts or percentages, or read 1 or read 2.
+- **The toolbox** sits behind the icons on the right-hand edge. Hover over each icon to see its name. The four tools you'll use most are:
+  - **highlight** colours every sample whose name matches some text, such as `ERR8025690`, in every plot;
+  - **rename** replaces part of the sample names, such as turning `fastqc_trimmed | ` into `trimmed `;
+  - **hide** removes matching samples from every plot, such as hiding `fastqc_raw` to see only the trimmed files;
+  - **export** saves plots as images, or their data as tables.
+
+::: {.callout-important appearance="simple"}
+## In FastQC's line plots, colour means status, not sample
+
+In most MultiQC plots, each sample has its own colour. In FastQC's line plots, the lines are instead coloured by FastQC's verdict for that file: **green** for pass, **orange** for warn and **red** for fail. Several lines can share a colour, and nothing on the page tells you which file a line belongs to. To find out, hover over the line, or use the toolbox to highlight one sample.
+:::
+
+## 2. General Statistics
+
+This table has one row per sample, with a few headline numbers from each tool. Here the rows come in two kinds:
+
+- **fastp rows** (`fastp | ERR8025410`) describe a sample as a whole, both reads together.
+- **FastQC rows** (`fastqc_raw | ERR8025410_1`) describe one FASTQ file, and each sample has two files.
+
+The labels before the `|` are the folder names, which `--dirs` added to tell the raw and trimmed reports apart.
+
+| Column | From | What it means | Here |
+|---|---|---|---|
+| % Duplication | fastp | fastp's estimate of duplicated reads | 11.9% for ERR8025410, 0.7% or less for the rest |
+| Reads After Filtering | fastp | Reads kept after trimming, counting both files | 2.0–2.3 million |
+| GC content | fastp | GC after trimming | 64.3–65.5% for every sample |
+| % PF (Reads) | fastp | Percentage of reads that passed fastp's filters | 95–96% for the 151-base runs, 89–91% for the 251-base runs |
+| % Adapter | fastp | Percentage of reads in which fastp found and cut adapter | **77.3% and 82.0%** for the 251-base runs, about 1% for the others |
+| Dups | FastQC | Percentage of reads that are duplicates (section 4) | 7–27% |
+| GC | FastQC | Average GC across the file | 64–65%, except **50–53%** in the raw 251-base files |
+| Median len | FastQC | Median read length | 151 or 251 before trimming; shorter after |
+| Seqs | FastQC | Reads in the file | 1.1–1.3 million per file |
+
+: The General Statistics columns in this report {#tbl-general-stats}
+
+The table already tells most of the story. Most reads in the 251-base runs contained adapter, and their raw GC is far below the 65.6% of the *M. tuberculosis* genome [@cole1998]. After trimming, GC is back to about 65% in every file.
+
+Two things are easy to misread:
+
+- **Read counts differ between tools.** fastp counts both files of a pair, so its 2.0 million is the same data as FastQC's two files of 1.0 million each.
+- **The two duplication columns disagree.** For ERR8025690, fastp reports 0.0% and FastQC reports 14.7%. The tools estimate duplication in different ways, so compare samples within one column, never across tools.
+
+The table also shows only some of the columns available ("Showing 9/16 columns" above the table). **Configure columns** adds the rest.
+
+## 3. The fastp sections
+
+fastp's sections show what trimming did. FastQC's sections come after, and they show the result.
+
+### Filtered reads
+
+![fastp's filtering results. Blue reads passed. The rest were removed for low quality (dark grey) or for being too short after trimming (purple).](images/fastp-filtered-reads.png){#fig-fastp-filtered}
+
+Each bar is one sample, divided by what happened to its reads (@fig-fastp-filtered). The two kinds of run lost reads for different reasons:
+
+- **151-base runs:** about 4% of reads were removed as **low quality**. These are reads with too many poor bases anywhere along them.
+- **251-base runs:** 9% (ERR8025690) and 11% (ERR8025744) were removed as **too short**. Once the adapter and poly-A tail were cut off, less than 50 bases of real DNA was left, which is below the `--length_required 50` set in Part 4.
+
+### Insert sizes
+
+![The fragment length ("insert size") fastp estimated for each sample. Blue is ERR8025410, black is ERR8025420, green is ERR8025690 and orange is ERR8025744.](images/fastp-insert-size.png){#fig-insert}
+
+This plot (@fig-insert) explains the adapter problem. The **insert** is the piece of DNA between the two adapters, the part that came from the organism. When the insert is shorter than the read, the sequencer reads all the way through it and into the adapter on the other side.
+
+fastp measures the insert by lining up the two reads of a pair. If they overlap, the insert length can be worked out from the overlap. They have to overlap by at least 30 bases, so an insert can only be measured if it's shorter than both reads together, minus 30. That's about 270 bases for the 151-base runs and 470 for the 251-base runs. fastp's insert-size figures are based on about 130,000–160,000 pairs per run, not every pair.
+
+The two kinds of run look completely different:
+
+- **151-base runs (blue and black):** only 7–8% of pairs could be measured. In the rest, the reads don't overlap, so their inserts are longer than about 270 bases. That's what you want: a read that doesn't reach the end of its insert never sees adapter. The lines rise to the right and stop at 271 because that's the longest insert fastp can measure here. It isn't the typical fragment length.
+- **251-base runs (green and orange):** 91–93% of pairs could be measured, and the most common insert was only about 45 bases long. In 76% of pairs for ERR8025690, and 82% for ERR8025744, the insert was shorter than 251 bases, so the read ran into adapter. Those figures match the 73–78% adapter content that FastQC found (section 4).
+
+So the adapter in these runs isn't a fault in the sequencing. The DNA fragments in these libraries were short, and long reads made that show.
+
+### Quality, GC and N content
+
+The next three fastp sections show **quality**, **GC** and **N content** along the reads, before and after filtering. Buttons above each plot switch between read 1 and read 2, and between before and after. They show the same changes as the FastQC sections below, so here they mainly serve as a quick before-and-after check.
+
+## 4. The FastQC sections
+
+FastQC runs a series of checks (it calls them modules) on each file and marks each one **pass**, **warn** or **fail**. Those marks come from fixed limits in FastQC's configuration file, `limits.txt`. The limits quoted below are from that file in FastQC 0.13.0.
+
+The limits are set for a typical whole-genome library, and FastQC doesn't know what your experiment should look like. A warning means "look at this", not "something is wrong".
+
+### Sequence Counts
+
+![Reads in each file, split into unique reads (blue) and duplicates (dark grey).](images/sequence-counts.png){#fig-counts}
+
+This plot (@fig-counts) shows how many reads are in each file, and roughly how many of them are duplicates. A **duplicate** is a read with exactly the same sequence as another read. The trimmed files have slightly fewer reads than the raw files because fastp removed some. ERR8025410 has visibly more duplicates than the others, which the Sequence Duplication Levels section below explains.
+
+### Sequence Quality Histograms
+
+![Mean quality score at each position along the reads, one line per file. Green lines passed, orange lines warned and red lines failed.](images/per-base-quality.png){#fig-quality}
+
+This plot is called "Per base sequence quality" in FastQC. It's the one most people look at first (@fig-quality). The x-axis is the position along the read and the y-axis is the average **Phred quality score** at that position. A score of 30 means a 1 in 1,000 chance that the base is wrong, and 20 means 1 in 100 (see [Part 3](../../tutorials/command-line/bioinformatics-file-formats/index.qmd#quality-scores)). MultiQC shades the background green above 28, orange from 20 to 28 and red below 20.
+
+What this data shows:
+
+- **The 151-base files (green)** stay above 28 almost to the end, with a small drop over the last few bases. That's what a good run looks like.
+- **The raw 251-base files (red)** start high but fall steadily after about base 100, and fall to about 20 by base 200–210. Reads normally lose quality towards their ends, and these reads are long. The bases after the end of the insert are also adapter and poly-A, which are read less reliably.
+- **The trimmed 251-base files (orange)** are better but still warn. The ends of their lines rise again because few reads are still that long after trimming, so those positions are averaged over far fewer reads.
+
+The verdict doesn't come from the mean that the plot shows. FastQC warns if, at any position, the median quality is below 25 or the lowest quarter of reads (the lower quartile) is below 10. It fails if the median is below 20 or the lower quartile below 5.
+
+One more thing to notice: the 151-base files never average much above 35, while the 251-base files start near 39. That doesn't mean the 151-base runs are worse. Their quality scores are **binned**: only six values appear in them (2, 14, 21, 27, 32 and 36), while the 251-base files use 28 different values. Sequencers and their software report quality on different scales, so a line that sits lower isn't automatically a worse run. Compare the shape of each line, and compare runs of the same kind.
+
+### Per Sequence Quality Scores
+
+![How many reads have each mean quality score, one line per file.](images/per-sequence-quality.png){#fig-seq-quality}
+
+This plot (@fig-seq-quality) averages each whole read into one score and counts how many reads have each average. In a good file, the reads pile up at the high end, in one sharp peak. A second, smaller peak at low scores would mean a group of poor reads, such as those from one bad area of the flow cell.
+
+Every file here passes: the most common average is above 27, which is FastQC's warning limit (the failure limit is 20). The raw 251-base files have a broad shoulder between 22 and 32, made up of the reads with poor ends.
+
+### Per Base Sequence Content
+
+In MultiQC this section is a heatmap with one row per file. Click a row to open that file's plot, which shows the percentage of A, C, G and T at each position along the reads.
+
+::: {layout-ncol=2}
+![ERR8025410 read 1, raw: a good library.](images/per-base-content-410.png){#fig-content-good}
+
+![ERR8025690 read 1, raw: adapter and poly-A in the second half.](images/per-base-content-690.png){#fig-content-bad}
+:::
+
+In a good library, the four lines are flat. The sequencer reads random pieces of the genome, so every position should have the same mix of bases. FastQC doesn't expect all four bases at 25%. It compares A with T, and G with C, which should match because DNA is double-stranded. It warns if either pair differs by more than 10 percentage points at any position, and fails above 20.
+
+- **ERR8025410 (@fig-content-good)** has flat lines after the first 10 or so bases: G and C at about 33% each, A and T at about 17%. Those add up to the genome's 65% GC.
+- **ERR8025690 (@fig-content-bad)** is flat only until about base 100. After that, A rises to over 40% (the poly-A tail) and C and G fall. The reads have run off the end of the *M. tuberculosis* DNA.
+
+Both plots also have uneven lines over the first few bases. As [Part 4](../../tutorials/command-line/read-quality-control/index.qmd#read-the-results) explains, that's a known side effect of how these libraries were made. The enzyme that cuts the DNA prefers some sequences over others, so the first bases of each read aren't random. It's why this module warns, or fails, for almost every file in the report.
+
+After trimming, ERR8025744 read 1 still **fails**, and only because of base 1: G is 47% and C 27%, a difference of 20.3 points against a limit of 20. A failure caused by a single base at the start of the read isn't a reason to act. It's a good example of why a red box always needs a look at the plot behind it.
+
+### Per Sequence GC Content
+
+![How many reads have each GC percentage, one line per file.](images/gc-content.png){#fig-gc}
+
+This plot (@fig-gc) counts reads by their GC content. A genome sequenced evenly gives one smooth peak centred on the genome's GC. FastQC fits a smooth bell curve to each file and compares the two. It warns if more than 15% of reads fall outside the curve, and fails above 30%.
+
+- **The green lines** (every 151-base file, and the trimmed 251-base files) form one peak at about 65%, the GC of *M. tuberculosis*.
+- **The red lines** (the raw 251-base files) have **two** peaks: one at about 63% and another at about 45–48%.
+
+A second peak means the file contains two kinds of sequence. Sometimes that's DNA from another organism, such as contamination or host DNA. Here it's the adapter and poly-A at the ends of the reads, which pull those reads' GC down. Trimming removed the second peak, which shows that it came from the added sequence and not from another organism.
+
+### Per Base N Content
+
+![Percentage of bases called N at each position, one line per file.](images/n-content.png){#fig-n}
+
+When the sequencer can't decide which base it read, it writes an **N**. This plot (@fig-n) shows the percentage of Ns at each position. Every file stays below 0.5% for nearly the whole read, and one file rises briefly to 1.5% near base 245. FastQC warns only above 5% and fails above 20%, so every file passes. A sharp spike at one position would point to a problem with one sequencing cycle.
+
+### Sequence Length Distribution
+
+![Read lengths in each file. Dots are files where every read is the same length; lines are files with a range of lengths.](images/length-distribution.png){#fig-length}
+
+Before trimming, every read in a file is the same length, so each raw file is a single dot (@fig-length) at 151 or 251. After trimming, reads range from 50 bases (the minimum kept) up to the full length. FastQC warns whenever reads aren't all the same length, so **every trimmed file warns here**. That's expected and needs no action. It would only matter if you hadn't trimmed, because then the reads should all be the same length.
+
+### Sequence Duplication Levels
+
+![How often each sequence occurs, as a percentage of the library, one line per file.](images/duplication.png){#fig-dup}
+
+This plot (@fig-dup) groups reads by how many copies of them there are. The value at 1 is the percentage of reads whose sequence occurs only once, at 2 the percentage that occur twice, and so on. A diverse library has most of its reads at 1, and the lines drop quickly.
+
+FastQC estimates this from a sample: it follows only the sequences that first appear in the first 100,000 reads, and it shortens reads over 75 bases to 50 bases for the comparison [@andrews2010]. It warns if less than 70% of reads would remain after removing duplicates, and fails below 50%. Every file here passes.
+
+The lines still fall into three groups:
+
+| Sample | Reads at level 1 (seen once) | Duplicates (General Statistics) |
+|---|---|---|
+| ERR8025420 | 86–87% | 7% |
+| ERR8025690, ERR8025744 | 72–74% | 15–16% |
+| ERR8025410 | 54–57% | 25–27% |
+
+: Duplication in the raw files {#tbl-dup}
+
+Some duplication is unavoidable in a small genome. With about a million reads per file from a 4.4-million-base genome, sequenced from both strands, many reads start at the same place purely by chance, and FastQC counts their first 50 bases as duplicates. That's roughly the level ERR8025420 shows.
+
+ERR8025410 has more than three times as many duplicates as ERR8025420 (27% against 8%), from a similar number of reads. FastQC's documentation names the most likely cause: some kind of enrichment bias, such as copying the same fragments too many times by PCR while the library was made [@andrews2010]. The level here is still below the warning limit. Duplicates are usually judged and marked after alignment, when reads can be compared by position as well as by sequence, so at this stage it's a note for later rather than a reason to remove anything.
+
+### Overrepresented sequences
+
+FastQC lists any single sequence that makes up more than 0.1% of a file's reads (a warning), or more than 1% (a failure), and tries to match it against a list of known adapters and primers. MultiQC shows these twice: as a bar chart of how much of each file is overrepresented, and as a table of the top sequences. The table's "% of all reads" column is out of every file in the report combined, so it's much smaller than FastQC's per-file figure.
+
+In this report, three files warn, each for a different reason. The percentages are FastQC's, from each file's own report:
+
+| File | Sequence | FastQC's match | Share of the file | What it is |
+|---|---|---|---|---|
+| ERR8025410 read 1 | `GATCGGAAGAGCACACGTC…` (two versions) | TruSeq Adapter | 0.23% and 0.14% | Reads that are almost entirely adapter: fragments so short that there was hardly any DNA between the adapters |
+| ERR8025420 read 2 | `GGGGGGGG…` | No hit | 0.12% | Poly-G: on Illumina's two-colour sequencers, no signal is read as G, so reads with nothing left to read come out as Gs [@chen2018] |
+| ERR8025744 read 2 | `NNNNNNNN…` | No hit | 0.33% | Reads where the sequencer couldn't call any base |
+
+: Overrepresented sequences in the raw files {#tbl-overrep}
+
+None of them appears after trimming. fastp removed the adapter-only and poly-G reads, and dropped the all-N reads as too short or as having too many Ns. "No hit" doesn't mean a sequence is unimportant, only that it isn't on FastQC's list. For an unknown sequence that isn't simply repeated letters, searching for it with BLAST is a common next step.
+
+### Adapter Content
+
+![Cumulative percentage of reads containing each adapter by each position, one line per file and adapter.](images/adapter-content.png){#fig-adapter}
+
+FastQC searches each read for known adapter sequences, and for poly-A and poly-G. This plot (@fig-adapter) is **cumulative**: the value at each position is the percentage of reads in which the adapter has appeared at or before that position. A line that rises early means short inserts, because the adapter starts close to the beginning of the read. MultiQC draws only the combinations of file and adapter where something was found, which is why the subtitle says "19 sample-adapter combinations", not one line per file.
+
+- **The top four lines** are the Nextera adapter in the raw 251-base files. They start rising at about base 30 and reach 73–78% by base 240. About 10–12% of reads already contain adapter by base 50, which means their insert was under 50 bases. That fits the insert sizes fastp measured.
+- **The next four lines** are poly-A in the same files, reaching 52–64%. The poly-A follows the adapter, so these lines start later.
+- **Everything else** stays below 1%. That includes the 151-base files and every trimmed file.
+
+FastQC warns if any adapter reaches 5% of reads and fails at 10%. MultiQC's shading on this plot (green below 5%, orange from 5 to 20%, red above) is its own guide and doesn't match FastQC's failure limit. For the verdict, use the status heatmap.
+
+## 5. Status Checks
+
+![FastQC's verdict for every module (columns) and every file (rows). Green is pass, yellow is warn and red is fail.](images/status-heatmap.png){#fig-status}
+
+The heatmap at the end of the FastQC sections (@fig-status) puts every verdict on one screen. Read it in two halves: the top eight rows are the raw files and the bottom eight the trimmed ones. Then sort the coloured boxes into flags that need action and flags to note.
+
+**Flags that needed action, and were fixed by trimming:**
+
+- **Adapter Content** failed for both raw 251-base runs and passes after trimming.
+- **Per Sequence GC Content** failed for the same files and passes after trimming.
+- **Per Base Sequence Quality** failed for them and now only warns, with about 85% of bases at Q30 or above.
+
+**Flags that are expected or only need noting:**
+
+- **Per Base Sequence Content** warns or fails almost everywhere, because of the uneven first bases explained above. The one red box after trimming is caused by base 1 alone.
+- **Sequence Length Distribution** warns for every trimmed file, because trimming makes reads different lengths.
+- **Overrepresented Sequences** warned for three raw files. All three sequences are gone after trimming.
+- **Per Tile Sequence Quality** warned for raw ERR8025690 read 2 and fails after trimming. This module compares areas (tiles) of the flow cell, and trimming can't fix a flow cell. It's worth recording, but the file's overall quality is good.
+
+A report full of colour isn't necessarily a bad one. Here, every flag that pointed to a real problem in the reads was fixed by trimming, and the rest have a known cause.
+
+## A checklist for any MultiQC report
+
+1. **General Statistics:** are the read counts, GC and lengths similar across samples? An outlier is the first thing to explain.
+2. **GC content:** is there one peak at the expected value? A second peak means something else is in the reads.
+3. **Adapter content and insert sizes:** how early do the adapter lines rise? Early adapter means short inserts, which trimming must remove.
+4. **Quality along the read:** where does quality drop, and does trimming fix it?
+5. **Duplication and overrepresented sequences:** is one sample very different from the others?
+6. **The status heatmap:** for each red or yellow box, look at the plot behind it, and decide whether the flag needs action or a note.
+7. **Before and after:** if you trimmed, run FastQC again and put both in one report, as here. The comparison shows what trimming fixed and what it couldn't.
+
+## References
+
+::: {#refs}
+:::
