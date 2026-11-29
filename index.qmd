@@ -19,9 +19,9 @@ listing:
   id: recent-projects
   contents:
     - projects/wgs-variant-calling-pipeline/index.qmd
-    - projects/credit-risk-pipeline/index.qmd
-    - projects/bal-databricks-pipeline/index.qmd
     - projects/chrx-rnaseq/index.qmd
+    - projects/bal-databricks-pipeline/index.qmd
+    - projects/credit-risk-pipeline/index.qmd
   type: grid
   grid-columns: 2
   sort: false

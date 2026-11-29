@@ -16,9 +16,9 @@
     "listing": "/index.html",
     "items": [
       "/projects/wgs-variant-calling-pipeline/index.html",
-      "/projects/credit-risk-pipeline/index.html",
+      "/projects/chrx-rnaseq/index.html",
       "/projects/bal-databricks-pipeline/index.html",
-      "/projects/chrx-rnaseq/index.html"
+      "/projects/credit-risk-pipeline/index.html"
     ]
   },
   {
