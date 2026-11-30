@@ -648,3 +648,11 @@ details.series-box > ul { margin: 0.6rem 0.85rem 0.7rem; padding-left: 1.1rem; }
    bottom so the buttons line up even when one card has more text. */
 .work-card { display: flex; flex-direction: column; }
 .work-card > p:last-child { margin-top: auto; margin-bottom: 0; padding-top: 0.5rem; }
+
+/* Tooltips in dark mode (e.g. "Copied!" on code copy buttons). The dark theme
+   gives them dark text on a black background, so the text can't be seen.
+   Swap to light-on-dark-text using the theme's own colours; light mode is unchanged. */
+body.quarto-dark .tooltip {
+  --bs-tooltip-bg: var(--bs-body-color);
+  --bs-tooltip-color: var(--bs-body-bg);
+}
