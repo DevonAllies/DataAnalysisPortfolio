@@ -95,7 +95,7 @@ tutorial_cards(published(cli_track), "Part")
 #| output: asis
 coming <- drafts(cli_track)
 upcoming(
-  c(vapply(coming, \(m) m$number, numeric(1)), 6, 7),
+  c(vapply(coming, \(m) m$number, numeric(1)), 7, 8),
   c(vapply(coming, \(m) sprintf("**%s**", m$title), ""),
     "**Variant calling**: finding where each genome differs from the reference",
     "**Annotating variants**: what each change does, using tools run in Docker"))
