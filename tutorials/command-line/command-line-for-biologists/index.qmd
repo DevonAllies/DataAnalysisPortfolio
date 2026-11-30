@@ -89,7 +89,7 @@ A path that starts with `/` is **absolute**: it means the same place wherever yo
 ::: {.callout-tip appearance="simple"}
 ## Let the shell type for you
 
-Press **Tab** while typing a file or folder name and the shell completes it; press it twice to see every match. It saves typing and catches typos, because it only completes names that exist. **Up arrow** brings back previous commands, and **Ctrl + C** stops a command that's running (or abandons the line you're typing).
+Press **Tab** while typing a file or folder name and the shell completes it; press it twice to see every match. It saves typing and catches typos, because it only completes names that exist. **Up arrow** brings back previous commands, and **Ctrl + C** stops a command that's running (or abandons the line you're typing). Because Ctrl + C already has that job, copy and paste in the Ubuntu terminal (and most Linux terminals) use **Ctrl + Shift + C** and **Ctrl + Shift + V**; plain Ctrl + V does nothing there, or types `^V`. Right-clicking and choosing **Paste** works too. On macOS, **Cmd + C** and **Cmd + V** work as usual. The copy button on each code block in these tutorials puts the whole block on your clipboard, ready to paste.
 :::
 
 ## 3. Create, copy, move and delete

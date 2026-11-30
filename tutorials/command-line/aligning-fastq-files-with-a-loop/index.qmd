@@ -1,0 +1,680 @@
+---
+title: "Aligning every FASTQ file in a folder with a loop"
+subtitle: "From one bwa command to a safe, rerunnable script, on real Mycobacterium tuberculosis sequencing data"
+author: "Devon Allies"
+date: 2026-11-30
+description: "How to align a folder of paired-end FASTQ files with a Bash for loop: variables, basename, bwa mem piped into samtools sort, read groups, set -euo pipefail, skipping finished samples and checking the results. Worked through on public M. tuberculosis whole-genome sequencing data."
+categories: [Command line, Bioinformatics, Tuberculosis]
+series: command-line
+series-part: 5
+bibliography: references.bib
+csl: ../../../assets/csl/harvard-anglia-ruskin-university.csl
+filters:
+  - ../../../assets/lua/series.lua
+toc: true
+toc-depth: 2
+toc-location: left
+resources:
+  - align.sh   # copied next to the page for the download button
+---
+
+Aligning one sample is a single command. Aligning forty means running that command forty times with different file names, and typing it forty times invites mistakes. A **loop** runs the same commands once for every file in a folder, and wrapped in a short script it becomes something you can rerun, share and trust.
+
+This article builds that script step by step, then runs it on four real *Mycobacterium tuberculosis* genomes. It uses the basics from [Part 1](../command-line-for-biologists/index.qmd) (moving between folders, pipes and redirection), the formats explained in [Part 3](../bioinformatics-file-formats/index.qmd), and the trimmed reads from [Part 4](../read-quality-control/index.qmd).
+
+::: {.callout-tip appearance="simple"}
+## Before you start
+
+Open a terminal, go into the project folder from [Part 2](../finding-and-downloading-public-data/index.qmd#set-up-a-project-folder), and activate this part's tools:
+
+```{.bash}
+cd ~/tb-project
+micromamba activate align
+```
+
+The first time, create the environment as shown in "Installing the tools" below. You'll need the reference genome from Part 2 and the trimmed reads from Part 4, in `trimmed/`. Every command below runs from `~/tb-project`; `pwd` shows where you are.
+:::
+
+::: {.callout-note appearance="simple"}
+## About the output
+
+Alignment takes minutes, so the commands here aren't re-run each time this page is built. Every output shown was saved from a real run on 21 November 2026, on an 8-core Ubuntu computer with bwa 0.7.19 [@li2009] and samtools 1.24 [@danecek2021]. If you follow along you should get the same alignment numbers; timings will depend on your computer.
+:::
+
+## The data
+
+The reads come from a study of extensively drug-resistant tuberculosis in the Western Cape [@oostvogels2022], whose sequencing data is public in the European Nucleotide Archive under [PRJEB43283](https://www.ebi.ac.uk/ena/browser/view/PRJEB43283). [Part 2](../finding-and-downloading-public-data/index.qmd) shows how its four smallest Illumina runs were found and downloaded, and [Part 4](../read-quality-control/index.qmd) trimmed adapters and low-quality ends from them; this article aligns the trimmed reads. The reference is the H37Rv genome [@cole1998], GenBank accession NC_000962.3.
+
+The project folder from Part 2, `~/tb-project`, now looks like this:
+
+```{.text}
+tb-project/
+├── raw/          the FASTQ files, exactly as downloaded (Part 2)
+├── trimmed/      the same reads after trimming (Part 4)
+├── reference/    H37Rv.fasta
+└── scripts/      align.sh, the script this article builds
+```
+
+```{.bash}
+ls -lh trimmed/
+```
+
+```{.text}
+total 906M
+-rw-r--r-- 1 devon devon  94M Nov 25 07:59 ERR8025410_1.fastq.gz
+-rw-r--r-- 1 devon devon  95M Nov 25 07:59 ERR8025410_2.fastq.gz
+-rw-r--r-- 1 devon devon  99M Nov 20 14:58 ERR8025420_1.fastq.gz
+-rw-r--r-- 1 devon devon 100M Nov 20 14:58 ERR8025420_2.fastq.gz
+-rw-r--r-- 1 devon devon 130M Nov 20 14:58 ERR8025690_1.fastq.gz
+-rw-r--r-- 1 devon devon 137M Nov 20 14:58 ERR8025690_2.fastq.gz
+-rw-r--r-- 1 devon devon 123M Nov 20 14:58 ERR8025744_1.fastq.gz
+-rw-r--r-- 1 devon devon 132M Nov 20 14:58 ERR8025744_2.fastq.gz
+```
+
+`-l` lists one file per line with its details, and `-h` shows sizes in a readable form (`94M` rather than a number of bytes). Plain `ls` would print the same names side by side, in columns.
+
+Each sample is **paired-end**: the sequencer read each DNA fragment from both ends, giving two files. `_1` holds the first read of every pair and `_2` the second, in the same order.
+
+::: {.callout-tip appearance="simple"}
+## Installing the tools
+
+bwa and samtools are both on Bioconda. With micromamba set up (see [the command line article](../command-line-for-biologists/index.qmd#install-software-and-set-up-environments)):
+
+```{.bash}
+micromamba create -n align bwa samtools
+micromamba activate align
+```
+
+If you already have bwa and samtools in another environment, activate that one instead: the script only needs the two tools to be found. Or, without activating it, run the whole script inside the environment with `micromamba run -n align bash scripts/align.sh`. With conda or mamba, the commands are the same with `conda` or `mamba` in place of `micromamba`.
+:::
+
+## 1. Align one sample by hand
+
+bwa needs an **index** of the reference first: a set of files that lets it look up where a read could come from quickly. You build it once per reference:
+
+```{.bash}
+bwa index reference/H37Rv.fasta
+```
+
+It takes about 3 seconds for the 4.4-million-base *M. tuberculosis* genome, and writes five files next to the FASTA (`.amb`, `.ann`, `.bwt`, `.pac`, `.sa`).
+
+Then align one sample. `bwa mem` takes the reference and the two read files, and writes alignments in SAM format, a large text file. Rather than save that, pipe it straight into `samtools sort`, which sorts the alignments by position on the genome and writes the compact binary **BAM** format:
+
+```{.bash}
+bwa mem -t 8 reference/H37Rv.fasta trimmed/ERR8025410_1.fastq.gz trimmed/ERR8025410_2.fastq.gz \
+  | samtools sort -o ERR8025410.bam
+samtools index ERR8025410.bam
+```
+
+- `-t 8` uses 8 processor threads; set it to the number of cores you have (`nproc` prints it).
+- The `\` at the end of a line continues the command on the next line. It goes on every line except the last one of the command (see "Stuck at a `>` prompt" in section 3).
+- With no input file named, `samtools sort` reads from the pipe. Some guides add a `-` at the end to say so explicitly; it does the same thing.
+- `samtools index` writes `ERR8025410.bam.bai`, which tools use to jump to any position in the BAM.
+
+That works, but every file name is typed out. For four samples you'd edit and rerun it four times, and the risk is pairing the wrong `_1` with the wrong `_2`.
+
+::: {.callout-note appearance="simple" icon="false"}
+## Checkpoint
+
+You should now have:
+
+- five index files next to the reference: `ls reference/` lists `H37Rv.fasta` plus `.amb`, `.ann`, `.bwt`, `.pac` and `.sa` versions of it;
+- `ERR8025410.bam` and `ERR8025410.bam.bai` in `~/tb-project`.
+
+The script in section 4 makes the BAM again, in `aligned/`, so you can delete this practice copy with `rm ERR8025410.bam ERR8025410.bam.bai`. Keep the index files.
+:::
+
+## 2. Variables and basename
+
+A **variable** stores a value under a name. Set it with `name=value` (no spaces around `=`) and use it with `$name`:
+
+```{.bash}
+sample=ERR8025410
+echo "trimmed/${sample}_1.fastq.gz"
+```
+
+```{.text}
+trimmed/ERR8025410_1.fastq.gz
+```
+
+The braces in `${sample}` mark where the name ends; without them the shell would look for a variable called `sample_1`.
+
+Going the other way, `basename` strips the folder and, optionally, an ending from a file name. That turns a file into a sample name:
+
+```{.bash}
+basename trimmed/ERR8025410_1.fastq.gz _1.fastq.gz
+```
+
+```{.text}
+ERR8025410
+```
+
+`$( )` captures a command's output into a variable: `sample=$(basename "$r1" _1.fastq.gz)`.
+
+## 3. The for loop
+
+A `for` loop runs the commands between `do` and `done` once for every item in a list, with a variable set to each item in turn. `trimmed/*_1.fastq.gz` is a list: the shell expands the `*` into every matching file name. Before running anything heavy, check the loop finds the right pairs by printing them with `echo`:
+
+```{.bash}
+for r1 in trimmed/*_1.fastq.gz; do
+  sample=$(basename "$r1" _1.fastq.gz)
+  r2="trimmed/${sample}_2.fastq.gz"
+  if [ -f "$r2" ]; then
+    echo "$sample: $r1 + $r2"
+  else
+    echo "$sample: no partner for $r1 ($r2 is missing)"
+  fi
+done
+```
+
+```{.text}
+ERR8025410: trimmed/ERR8025410_1.fastq.gz + trimmed/ERR8025410_2.fastq.gz
+ERR8025420: trimmed/ERR8025420_1.fastq.gz + trimmed/ERR8025420_2.fastq.gz
+ERR8025690: trimmed/ERR8025690_1.fastq.gz + trimmed/ERR8025690_2.fastq.gz
+ERR8025744: trimmed/ERR8025744_1.fastq.gz + trimmed/ERR8025744_2.fastq.gz
+```
+
+The loop only looks for `_1` files. For each one it builds the name its `_2` partner should have, from the sample name, and then checks that file is really there: `[ -f "$r2" ]` is true if `$r2` is an existing file, so `if` prints the pair, and `else` reports the missing partner. Building the name alone isn't enough: if a download or trimming step failed for one `_2` file, the name would still be printed and the problem would only show when bwa failed. If one `_2` file were missing, the output would show it:
+
+```{.text}
+ERR8025420: no partner for trimmed/ERR8025420_1.fastq.gz (trimmed/ERR8025420_2.fastq.gz is missing)
+```
+
+Looping over `trimmed/*.fastq.gz` instead would visit every file, `_2` files included, and align each sample twice.
+
+::: {.callout-note appearance="simple"}
+## Other ways of naming pairs
+
+Files from ENA end in `_1` and `_2`. Files straight from an Illumina sequencer usually end in something like `_R1_001.fastq.gz` and `_R2_001.fastq.gz`. The loop works the same way: change both endings, in the pattern (`trimmed/*_R1_001.fastq.gz`), in `basename` and in the `r2=` line. The dry run shows straight away whether you got them right.
+:::
+
+A dry run with `echo` costs nothing and catches most mistakes. Once the printed commands look right, replace the `echo` with the real ones.
+
+::: {.callout-warning appearance="simple"}
+## Quote your variables
+
+Write `"$r1"`, not `$r1`. Without quotes, a file name containing a space is split into two arguments and the command fails, or worse, acts on the wrong files. Quoting every variable is a habit worth forming even when your names have no spaces.
+:::
+
+::: {.callout-warning appearance="simple"}
+## Stuck at a `>` prompt
+
+When you type a loop at the prompt, the shell shows `>` at the start of each new line: it means "the command isn't finished yet, keep going". The prompt comes back only after the `done`. If you've typed `done` and still see `>`, the shell is waiting for something you haven't closed: a missing `done` or `fi`, a quote that was opened and never closed, or a `\` at the end of the last line.
+
+The `\` is the easiest to miss. It joins the next line onto the current one, so in
+
+```{.bash}
+    | samtools sort -@ 2 -o "aligned/$sample.bam" \
+  samtools index "aligned/$sample.bam" \
+done
+```
+
+the shell reads one long command, `samtools sort … samtools index aligned/….bam done`. `samtools index` is no longer a command of its own, and `done` is just another word in that line, so the loop never ends and the shell keeps waiting.
+
+Press **Ctrl+C** to cancel and get your normal prompt back; nothing has run yet, so nothing is lost. Fix the line and type the loop again. Don't paste the corrected loop at the `>` prompt: the shell adds it to the unfinished command, and you're still stuck.
+:::
+
+::: {.callout-warning appearance="simple"}
+## Two more loop mistakes
+
+**The variable already holds the folder.** In `for bam in aligned/*.bam`, `$bam` is `aligned/ERR8025410.bam`, not just the file name. Putting the folder in front of it again doubles it:
+
+```{.bash}
+for bam in aligned/*.bam; do
+  samtools flagstat "$bam" > "aligned/$bam.flagstat.txt"
+done
+```
+
+```{.text}
+bash: aligned/aligned/ERR8025410.bam.flagstat.txt: No such file or directory
+```
+
+There's no `aligned/aligned/` folder, so the shell can't create the output file and samtools never runs. Build new names from the sample name instead, as the alignment loop does:
+
+```{.bash}
+for bam in aligned/*.bam; do
+  sample=$(basename "$bam" .bam)
+  samtools flagstat "$bam" > "aligned/$sample.flagstat.txt"
+done
+```
+
+**The pattern matches no files.** If nothing matches, say the files haven't been made yet or you're in the wrong folder, the shell doesn't skip the loop. It runs it once, with the pattern itself as the "file name":
+
+```{.text}
+grep: aligned/*.flagstat.txt: No such file or directory
+*
+```
+
+The `*` on its own line is the loop's `echo`, printing a "sample name" made from the pattern. Whenever you see a `*` in an error message, check with `ls` that the files exist and that you're in the right folder (`pwd`). The script in section 4 avoids this with `shopt -s nullglob`.
+:::
+
+## 4. Turn it into a script
+
+Typing a loop at the prompt is fine for a quick job, but a script file can be rerun, shared and kept with the project. Here's the complete `scripts/align.sh`:
+
+[<i class="bi bi-download"></i> Download align.sh](align.sh){.btn .btn-sm .btn-outline-primary}
+
+```{.bash filename="scripts/align.sh"}
+#!/usr/bin/env bash
+# Align every trimmed paired FASTQ file in trimmed/ to the H37Rv reference.
+# Run from the project folder (the one holding trimmed/ and reference/):
+#   bash scripts/align.sh
+set -euo pipefail
+shopt -s nullglob   # a pattern that matches nothing expands to nothing, not to itself
+
+REF=reference/H37Rv.fasta
+THREADS=8
+
+mkdir -p aligned logs
+
+# Stop with a clear message if a tool isn't available (usually: the align environment isn't active)
+for tool in bwa samtools; do
+  if ! command -v "$tool" > /dev/null; then
+    echo "$tool not found. Activate the environment that has it first (in this series: micromamba activate align)" >&2
+    exit 1
+  fi
+done
+
+# Index the reference once (bwa writes H37Rv.fasta.bwt and friends)
+if [ ! -f "$REF.bwt" ]; then
+  bwa index "$REF" 2> logs/bwa_index.log \
+    || { echo "bwa index failed. See logs/bwa_index.log" >&2; exit 1; }
+fi
+
+for r1 in trimmed/*_1.fastq.gz; do
+  sample=$(basename "$r1" _1.fastq.gz)   # trimmed/ERR8025410_1.fastq.gz -> ERR8025410
+  r2=trimmed/${sample}_2.fastq.gz
+
+  if [ ! -f "$r2" ]; then
+    echo "No R2 file for $sample, skipping" >&2
+    continue
+  fi
+
+  if [ -f "aligned/$sample.bam.bai" ]; then
+    echo "$sample already aligned, skipping"
+    continue
+  fi
+
+  echo "Aligning $sample"
+  bwa mem -t "$THREADS" -R "@RG\tID:$sample\tSM:$sample\tPL:ILLUMINA" "$REF" "$r1" "$r2" 2> "logs/$sample.bwa.log" \
+    | samtools sort -@ 2 -o "aligned/$sample.bam" \
+    || { echo "Alignment failed for $sample. See logs/$sample.bwa.log" >&2; exit 1; }
+  samtools index "aligned/$sample.bam"
+  samtools flagstat "aligned/$sample.bam" > "aligned/$sample.flagstat.txt"
+done
+
+bams=(aligned/*.bam)
+echo "Done: ${#bams[@]} BAM files in aligned/"
+```
+
+Line by line, the parts that are new:
+
+**`#!/usr/bin/env bash`** (the "shebang") says which program runs the file. With it, `chmod +x scripts/align.sh` lets you run the script as `./scripts/align.sh`; without it, `bash scripts/align.sh` always works.
+
+**`set -euo pipefail`** makes the script stop at the first problem instead of carrying on with broken files:
+
+- `-e` exits as soon as a command fails;
+- `-u` treats an unset variable as an error, so a typo such as `$sampel` stops the script rather than silently becoming an empty string;
+- `-o pipefail` makes a pipe fail if *any* command in it fails. Without it, a crash in `bwa mem` would go unnoticed, because `samtools sort` (the last command in the pipe) would still succeed and write a truncated BAM.
+
+**`shopt -s nullglob`** handles an empty folder. Normally, if no file matches `trimmed/*_1.fastq.gz`, the shell passes the pattern itself to the loop as if it were a file name. With `nullglob`, it expands to nothing and the loop simply doesn't run.
+
+**Settings at the top** (`REF`, `THREADS`) mean there's one place to change the reference or the thread count.
+
+**`command -v bwa`** checks that a program can be found, without running it. If bwa or samtools is missing, usually because the environment that has them isn't active, the script stops straight away and says so, instead of failing on the first sample.
+
+**`if [ ! -f file ]`** uses the same `-f` test as the dry run, and `!` reverses it: true if the file is *missing*. The reference is only indexed if the index is missing.
+
+**`continue`** skips to the next sample. The script uses it twice:
+
+- if a sample's `_2` file is missing, it warns and moves on (`>&2` sends the message to the error stream, so it stands out from normal output);
+- if a sample already has a finished, indexed BAM, it's skipped. The `.bai` index is written last, so its presence means the whole sample finished. If the script stops halfway, for a power cut or a full disk, rerunning it picks up where it left off without redoing finished samples.
+
+**`-R "@RG\t…"`** adds a **read group** to every alignment: a label recording which sample and sequencing run each read came from. Variant callers such as GATK refuse BAM files without one, so it's easiest to add it here.
+
+**`2> "logs/$sample.bwa.log"`** saves bwa's progress messages to one log file per sample instead of flooding the screen. Because those messages no longer reach the screen, `set -e` on its own would stop the script without saying why. **`|| { echo …; exit 1; }`** runs only if the command before it fails: it prints which sample failed and which log to read, then stops.
+
+**`samtools sort -@ 2`** gives sorting two extra threads.
+
+**`samtools flagstat`** counts how the reads aligned, for checking afterwards.
+
+**`bams=(aligned/*.bam)`** puts the matching files into an array, and `${#bams[@]}` counts them.
+
+### Prefer to type the loop?
+
+You don't need a script file. The same loop works typed (or pasted) straight at the prompt, from `~/tb-project`, in the environment that has bwa and samtools. The `bwa index` from section 1 only needs to have been run once:
+
+```{.bash}
+mkdir -p aligned logs
+for r1 in trimmed/*_1.fastq.gz; do
+  sample=$(basename "$r1" _1.fastq.gz)
+  r2=trimmed/${sample}_2.fastq.gz
+  if [ ! -f "$r2" ]; then
+    echo "No R2 file for $sample, skipping" >&2
+    continue
+  fi
+  if [ -f "aligned/$sample.bam.bai" ]; then
+    echo "$sample already aligned, skipping"
+    continue
+  fi
+  echo "Aligning $sample"
+  bwa mem -t 8 \
+    -R "@RG\tID:$sample\tSM:$sample\tPL:ILLUMINA" \
+    reference/H37Rv.fasta \
+    "$r1" "$r2" \
+    2> "logs/$sample.bwa.log" \
+    | samtools sort -@ 2 -o "aligned/$sample.bam"
+  samtools index "aligned/$sample.bam"
+  samtools flagstat "aligned/$sample.bam" > "aligned/$sample.flagstat.txt"
+done
+```
+
+It prints the same `Aligning …` lines as the script and leaves the same files in `aligned/` and `logs/`, so everything from section 5 onwards applies. A few things to know:
+
+- **Each new line starts with `>`** until you type `done`. If the `>` keeps coming after `done`, see "Stuck at a `>` prompt" in section 3: usually a `\` at the end of the last line of a command.
+- **The `\` goes at the end of every line of the bwa command except the last** (the `samtools sort` line). `samtools index` and `samtools flagstat` are separate commands, on lines of their own with no `\`.
+- **Nothing stops the loop when a step fails.** The script's `set -euo pipefail` and `command -v` checks aren't there, so if bwa can't find the reference or a file is damaged, the loop prints an error and moves on to the next sample. Read any error messages, and check that each log ends with `[main] Real time` (section 5).
+- **A pattern that matches nothing runs the loop once** (see "Two more loop mistakes" in section 3). Check with `ls trimmed/` first.
+- **Typing it again starts from the top**, but finished samples are skipped, just as in the script.
+
+For one run, typing is fine. When you'll run it again, on new samples or another project, or share it, save it as a script.
+
+## 5. Run it
+
+From `~/tb-project`, with `time` in front to measure how long it takes:
+
+```{.bash}
+time bash scripts/align.sh
+```
+
+```{.text}
+Aligning ERR8025410
+[bam_sort_core] merging from 0 files and 2 in-memory blocks...
+Aligning ERR8025420
+[bam_sort_core] merging from 0 files and 2 in-memory blocks...
+Aligning ERR8025690
+[bam_sort_core] merging from 0 files and 2 in-memory blocks...
+Aligning ERR8025744
+[bam_sort_core] merging from 0 files and 2 in-memory blocks...
+Done: 4 BAM files in aligned/
+
+real	2m39.688s
+user	13m33.516s
+sys	0m9.322s
+```
+
+Four genomes in under three minutes. `real` is the time on the clock; `user` is the processor time added up across all threads, about five times longer, which is the multithreading at work. The `[bam_sort_core]` lines are samtools reporting that each sample fitted in memory while sorting.
+
+Run it again and nothing is redone:
+
+```{.bash}
+bash scripts/align.sh
+```
+
+```{.text}
+ERR8025410 already aligned, skipping
+ERR8025420 already aligned, skipping
+ERR8025690 already aligned, skipping
+ERR8025744 already aligned, skipping
+Done: 4 BAM files in aligned/
+```
+
+And if a sample's second file is missing, the script says so and carries on with the others:
+
+```{.text}
+No R2 file for ERR8025410, skipping
+```
+
+### Reading the bwa log
+
+bwa reports its progress as it goes. The script saves this in `logs/`; if you run bwa at the prompt without `2>`, the same lines fill the screen, which is normal. Most of them can be skimmed, but a few are worth reading. Here are the first lines for one sample:
+
+```{.bash}
+head -n 18 logs/ERR8025410.bwa.log
+```
+
+```{.text}
+[M::bwa_idx_load_from_disk] read 0 ALT contigs
+[M::process] read 531604 sequences (80000079 bp)...
+[M::process] read 531626 sequences (80000060 bp)...
+[M::mem_pestat] # candidate unique pairs for (FF, FR, RF, RR): (3, 257099, 50, 0)
+[M::mem_pestat] skip orientation FF as there are not enough pairs
+[M::mem_pestat] analyzing insert size distribution for orientation FR...
+[M::mem_pestat] (25, 50, 75) percentile: (388, 491, 594)
+[M::mem_pestat] low and high boundaries for computing mean and std.dev: (1, 1006)
+[M::mem_pestat] mean and std.dev: (491.05, 149.63)
+[M::mem_pestat] low and high boundaries for proper pairs: (1, 1212)
+[M::mem_pestat] analyzing insert size distribution for orientation RF...
+[M::mem_pestat] (25, 50, 75) percentile: (1350, 2301, 2665)
+[M::mem_pestat] low and high boundaries for computing mean and std.dev: (1, 5295)
+[M::mem_pestat] mean and std.dev: (2108.16, 961.50)
+[M::mem_pestat] low and high boundaries for proper pairs: (1, 6610)
+[M::mem_pestat] skip orientation RR as there are not enough pairs
+[M::mem_pestat] skip orientation RF
+[M::mem_process_seqs] Processed 531604 reads in 41.646 CPU sec, 5.554 real sec
+```
+
+| Line | What it means |
+|---|---|
+| `read 0 ALT contigs` | bwa loaded the index. ALT contigs are alternative versions of regions in some human references; H37Rv has none, so 0 is expected. |
+| `[M::process] read 531604 sequences (80000079 bp)` | bwa works in batches of about 10 million bases per thread: 80 million with `-t 8`. It reads the next batch while aligning the current one, so two `read` lines can appear together. |
+| `candidate unique pairs for (FF, FR, RF, RR): (3, 257099, 50, 0)` | Which way the two reads of each pair face, counted for pairs where both reads mapped to one place. Illumina pairs face each other (**FR**), so almost all should be FR, as they are here. |
+| `skip orientation FF as there are not enough pairs` | Fewer than 10 pairs faced that way, too few to analyse. Not an error. |
+| `(25, 50, 75) percentile: (388, 491, 594)` | The **insert size**, the length of the DNA fragment between the adapters: half the FR pairs came from fragments between 388 and 594 bases, and the median was 491. |
+| `mean and std.dev` | The same distribution as a mean and standard deviation, after leaving out extreme values (the "boundaries for computing" line). |
+| `low and high boundaries for proper pairs: (1, 1212)` | An FR pair whose insert falls in this range counts as **properly paired**, the figure `flagstat` reports in section 6. |
+| `skip orientation RF` (with no reason) | bwa measured the RF pairs, but there are far too few next to the FR pairs (under 5%) to matter, so it ignores them. Their odd sizes, a median of 2,301 here, don't matter either. |
+| `Processed 531604 reads in 41.646 CPU sec, 5.554 real sec` | Speed for the batch. CPU time divided by real time is roughly how many threads were busy: about 7.5 of 8. |
+
+The whole block repeats for every batch, so you'll see it four or five times per sample, with slightly different numbers each time. The end of the log matters most:
+
+```{.bash}
+tail -n 3 logs/ERR8025410.bwa.log
+```
+
+```{.text}
+[main] Version: 0.7.19-r1273
+[main] CMD: bwa mem -t 8 -R @RG\tID:ERR8025410\tSM:ERR8025410\tPL:ILLUMINA reference/H37Rv.fasta trimmed/ERR8025410_1.fastq.gz trimmed/ERR8025410_2.fastq.gz
+[main] Real time: 23.708 sec; CPU: 166.666 sec
+```
+
+`[main] Real time` is written only when bwa finishes. A log that ends anywhere else means the alignment stopped partway, and the last lines usually say why. The `CMD` line records the exact command, which is useful months later when you need to say how a file was made.
+
+The insert sizes also tell you something about the samples. The median from the first batch of each log:
+
+| Sample | Read length | Median insert (bases) |
+|---|---|---|
+| ERR8025410 | 151 | 491 |
+| ERR8025420 | 151 | 476 |
+| ERR8025690 | 251 | 142 |
+| ERR8025744 | 251 | 127 |
+
+That matches Part 4. The 251-base runs have short fragments, which is why so many of their reads ran into adapter. For the 151-base runs, fastp could only show that most inserts were longer than about 270 bases, because it measures an insert by overlapping the two reads, and these reads don't overlap. bwa places each read on the genome separately, so it can measure them: about 480–490 bases.
+
+So, for each sample's log: almost all pairs FR, a believable insert size that stays about the same from batch to batch, and a last line starting `[main] Real time`.
+
+::: {.callout-note appearance="simple" icon="false"}
+## Checkpoint
+
+You should now have:
+
+- **12 files in `aligned/`**: a `.bam`, a `.bam.bai` and a `.flagstat.txt` for each of the four samples. `ls aligned/ | wc -l` prints `12`;
+- **one log per sample in `logs/`**, such as `logs/ERR8025410.bwa.log`.
+
+If a sample is missing, its log in `logs/` says why.
+:::
+
+## 6. Check the results
+
+A script that finishes without errors has only shown that the commands ran. Check that the alignments are good. `samtools flagstat` summarises one sample:
+
+```{.bash}
+cat aligned/ERR8025410.flagstat.txt
+```
+
+```{.text}
+2041547 + 0 in total (QC-passed reads + QC-failed reads)
+2037546 + 0 primary
+0 + 0 secondary
+4001 + 0 supplementary
+0 + 0 duplicates
+0 + 0 primary duplicates
+2032091 + 0 mapped (99.54% : N/A)
+2028090 + 0 primary mapped (99.54% : N/A)
+2037546 + 0 paired in sequencing
+1018773 + 0 read1
+1018773 + 0 read2
+2016018 + 0 properly paired (98.94% : N/A)
+2026246 + 0 with itself and mate mapped
+1844 + 0 singletons (0.09% : N/A)
+0 + 0 with mate mapped to a different chr
+0 + 0 with mate mapped to a different chr (mapQ>=5)
+```
+
+The lines to read first:
+
+- **primary mapped:** 99.54% of the reads aligned to H37Rv. A low rate would suggest contamination, the wrong reference or a failed run.
+- **properly paired:** 98.94% of reads aligned with their mate nearby and facing the right way, as expected from fragments of DNA.
+- **duplicates:** 0, because nothing has marked duplicates yet. That's a later step (for example `samtools markdup` or GATK's MarkDuplicates).
+
+A second, shorter loop pulls the mapping rate out of every sample, using `grep` and `basename` from earlier:
+
+```{.bash}
+for f in aligned/*.flagstat.txt; do
+  sample=$(basename "$f" .flagstat.txt)
+  pct=$(grep -m1 "primary mapped" "$f" | grep -o "[0-9.]*%")
+  echo -e "$sample\t$pct"
+done
+```
+
+```{.text}
+ERR8025410	99.54%
+ERR8025420	99.62%
+ERR8025690	99.55%
+ERR8025744	99.47%
+```
+
+All four align well. `-m1` stops `grep` at the first match, `grep -o` prints only the matching part (the percentage), and `echo -e` turns `\t` into a tab.
+
+### Did trimming help?
+
+Part 4 trimmed adapters, poly-A tails and low-quality ends before this alignment. Aligning the untrimmed reads with the same script shows what that changed. Two measures come from the BAM files: how many bases of each mapped read bwa soft-clipped (kept in the file but left unaligned, shown as `S` in the CIGAR string; see [Part 3](../bioinformatics-file-formats/index.qmd#the-records)), and the mean depth from `samtools depth -a`:
+
+| Sample | Read length | Soft-clipped bases per read | Primary mapped | Properly paired | Mean depth | bwa time |
+|---|---|---|---|---|---|---|
+| ERR8025410 | 151 | 1 → 1 | 98.77 → 99.54% | 97.96 → 98.94% | 71 → 69× | 23 → 24 s |
+| ERR8025420 | 151 | 2 → 1 | 98.80 → 99.62% | 97.42 → 98.72% | 76 → 73× | 26 → 25 s |
+| ERR8025690 | 251 | **106 → 1** | 99.48 → 99.55% | 97.84 → 98.11% | 76 → 73× | **59 → 28 s** |
+| ERR8025744 | 251 | **117 → 1** | 99.24 → 99.47% | 96.76 → 97.28% | 77 → 74× | **64 → 29 s** |
+
+: Untrimmed → trimmed reads, aligned with the same script. Soft-clipping is averaged over the first 200,000 mapped reads. {#tbl-trimming}
+
+Without trimming, bwa was clipping more than 100 bases off every read in the 251-base runs: the adapter and poly-A that Part 4 found. Trimmed, almost nothing is clipped, more reads align and pair properly, and bwa finishes those samples in half the time because it no longer tries to align sequence that was never TB DNA.
+
+What trimming didn't do is raise the depth of the 251-base runs. Their DNA fragments are short (a median of 114 to 130 bases between the two ends of a pair, against 476 to 494 in the 151-base runs), so however long the reads, each pair only covers one short fragment. The extra length was always adapter, and clipped or trimmed, it never counted towards coverage. Depth falls by a few × in every sample because quality trimming removed some low-confidence bases too. Trimming removes what shouldn't be there; it can't add data that was never sequenced.
+
+### Cutting out one gene
+
+A whole-genome BAM is large (120 to 220 MB per sample here), but often you only need one gene. With the BAM indexed, `samtools view` can write just the reads in a region to a new, small BAM. This is how the example file in [Part 3](../bioinformatics-file-formats/index.qmd) was made. For *rpoB* (positions 759,807 to 763,325):
+
+```{.bash}
+samtools view -b -o aligned/ERR8025410.rpoB.bam aligned/ERR8025410.bam NC_000962.3:759807-763325
+samtools index aligned/ERR8025410.rpoB.bam
+samtools view -c aligned/ERR8025410.rpoB.bam
+```
+
+```{.text}
+1655
+```
+
+`-b` writes BAM rather than SAM text, `-o` names the output, and the region at the end picks which reads to keep. Part 3's example file holds 1,704 reads for the same gene because it was cut from an alignment of the untrimmed reads; trimming removed some. Run `samtools view -H` on the new file and its last `@PG` lines record the cut, as Part 3 described. A file this size is easy to share or to open in IGV.
+
+::: {.callout-tip appearance="simple"}
+## Try it yourself: a fifth sample
+
+Everything above has worked answers. This one is yours to do on your own, using only commands from this series, on **ERR8025474**: the sample you downloaded in [Part 2](../finding-and-downloading-public-data/index.qmd)'s exercise and trimmed in [Part 4](../read-quality-control/index.qmd)'s.
+
+1. If you did Part 4's exercise, `trim.sh` has already put its trimmed reads in `trimmed/`; check with `ls trimmed/`. Run `bash scripts/align.sh` again. Which samples does the script align, and which does it skip?
+2. What percentage of its reads mapped, and what percentage were properly paired? How does it compare with the four samples above?
+3. Cut out *rpoB*, as in "Cutting out one gene". How many reads does the new BAM hold? Why is it fewer than ERR8025410's 1,655?
+
+If you did the exercises in Parts 2 to 4, its trimmed reads are already in `trimmed/`. If not, download it into `raw/`, check it against ENA's checksums (`93afca48f840f026a87c9043429c07ad` for `_1` and `94b049fc3d80258b4176c48047f8a096` for `_2`), and trim it with [Part 4](../read-quality-control/index.qmd)'s `trim.sh`, which skips the samples it has already done:
+
+```{.bash}
+cd raw
+curl -O https://ftp.sra.ebi.ac.uk/vol1/fastq/ERR802/004/ERR8025474/ERR8025474_1.fastq.gz
+curl -O https://ftp.sra.ebi.ac.uk/vol1/fastq/ERR802/004/ERR8025474/ERR8025474_2.fastq.gz
+md5sum ERR8025474_*.fastq.gz
+cd ..
+micromamba run -n qc bash scripts/trim.sh
+```
+:::
+
+::: {.callout-note appearance="simple" collapse="true" icon="false"}
+## Answers (open when you've tried)
+
+**1.** The script skips the four finished samples and aligns only the new one:
+
+```{.text}
+ERR8025410 already aligned, skipping
+ERR8025420 already aligned, skipping
+Aligning ERR8025474
+[bam_sort_core] merging from 0 files and 2 in-memory blocks...
+ERR8025690 already aligned, skipping
+ERR8025744 already aligned, skipping
+Done: 5 BAM files in aligned/
+```
+
+You didn't change anything in the script. That's the loop and the `.bai` check from section 4 at work. ERR8025474 is aligned third because the shell lists files in alphabetical order. On the 8-core computer used here, it took 34 seconds.
+
+**2.** From `cat aligned/ERR8025474.flagstat.txt`, 99.59% primary mapped and 98.74% properly paired. The mapping-rate loop from section 6 now prints five lines:
+
+```{.text}
+ERR8025410	99.54%
+ERR8025420	99.62%
+ERR8025474	99.59%
+ERR8025690	99.55%
+ERR8025744	99.47%
+```
+
+It's in line with the others, especially the two 151-base runs (98.72–98.94% properly paired): a good alignment.
+
+**3.** 1,527 reads:
+
+```{.bash}
+samtools view -b -o aligned/ERR8025474.rpoB.bam aligned/ERR8025474.bam NC_000962.3:759807-763325
+samtools index aligned/ERR8025474.rpoB.bam
+samtools view -c aligned/ERR8025474.rpoB.bam
+```
+
+```{.text}
+1527
+```
+
+It has fewer reads than ERR8025410 overall: about 1.94 million after trimming, against 2.04 million (the `primary` line of each flagstat). With fewer reads spread over the same genome, the depth is lower, 66× against 69× from `samtools depth -a`, so fewer reads land in any one gene. Depth also varies along the genome, so the counts in one gene don't scale exactly with the totals.
+:::
+
+## 7. Where a loop stops being enough
+
+This script runs one sample at a time. With more samples or more cores, two common next steps are:
+
+- **Run samples in parallel.** GNU `parallel` runs a command for many inputs at once, for example two samples with 4 threads each instead of one with 8.
+- **Use a workflow manager.** Tools such as [Nextflow](https://www.nextflow.io/docs/latest/) keep the loop's good habits (skipping finished work, a log per step, stopping on errors) and add parallel runs, retries and moving to a computing cluster without rewriting anything. My [variant-calling pipeline](../../../projects/wgs-variant-calling-pipeline/index.qmd) is the Nextflow version of this alignment step, followed by variant calling.
+
+For a handful of samples on one computer, though, the script above is often all you need.
+
+### What Nextflow is
+
+Nextflow is a workflow manager: a program that runs other programs for you, in the right order, for every sample [@ditommaso2017]. Instead of writing a loop, you describe each step, such as trimming or alignment, by the files it takes in, the files it makes and the command in between. The commands are the same ones you've used in this tutorial. Nextflow then:
+
+- **works out the order** from how the steps' files connect, and runs samples that don't depend on each other at the same time;
+- **keeps each task in its own folder** with a log, so when something fails you can see which sample and step it was;
+- **reruns only what changed** (`-resume`), like the `continue` check in section 4 but for every step;
+- **can run each step in a container**, a packaged copy of the tool at a fixed version, so anyone who runs the pipeline gets the same software and the same results.
+
+Ready-made pipelines for common analyses are shared by the nf-core community [@ewels2020].
+
+## References
+
+::: {#refs}
+:::
