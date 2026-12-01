@@ -16,7 +16,7 @@ categories:
   - Power BI
 author: Devon-Lee Allies
 date: 2026-12-01
-image: images/scorecard_executive.png
+image: images/thumbnail.png
 ---
 
 ::: {.callout-note}
