@@ -46,6 +46,13 @@ uv add pandas numpy
 Then tell reticulate to use it, **before** any Python code runs:
 
 ```{r}
+#| label: kable-output
+#| include: false
+# Show R's tables as formatted tables on this page (see tutorials/_kable-output.R)
+source(here::here("tutorials", "_kable-output.R"))
+```
+
+```{r}
 #| label: use-python
 #| eval: false
 library(reticulate)
@@ -187,6 +194,8 @@ Most columns convert the way you'd expect:
 | `NA` in a double column | `NaN` | `NaN` (`is.na()` is still `TRUE`) |
 | pandas index | n/a | row names |
 
+: How R types arrive in pandas, and back in R {#tbl-type-mapping}
+
 Two conversions need care, because neither raises an error.
 
 ### Pitfall 1: integer columns with missing values
@@ -194,7 +203,8 @@ Two conversions need care, because neither raises an error.
 R stores a missing integer as a special number. pandas' standard integer type has no way to represent "missing", so that special number comes through **as if it were a real value**:
 
 ```{r}
-#| label: int-na-r
+#| label: tbl-int-na
+#| tbl-cap: "An integer column with a missing value, in R"
 demo <- data.frame(minutes = c(120L, NA, 95L))   # 120L means "integer 120"
 demo
 ```
@@ -252,6 +262,8 @@ Going the other way, pandas datetimes come back to R as date-times (`POSIXct`), 
 | Extra empty groups | `groupby` returns combinations with 0 rows | `observed=True` when grouping by a category column |
 | Row names in R | pandas index becomes row names | `.reset_index()` in Python before returning |
 | Large data | Slow conversions, double memory use | Each `r.x` or `py$x` makes a copy, so convert once and reuse it |
+
+: Common problems when passing data between R and Python {#tbl-pitfalls}
 
 ## Going further
 

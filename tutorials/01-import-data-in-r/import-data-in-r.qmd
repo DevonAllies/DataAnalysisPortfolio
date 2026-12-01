@@ -51,6 +51,13 @@ my-analysis/
 Put the three downloaded files in `data/`, then load the packages used in this tutorial (install any you're missing with `install.packages()`):
 
 ```{r}
+#| label: kable-output
+#| include: false
+# Show R's tables as formatted tables on this page (see tutorials/_kable-output.R)
+source(here::here("tutorials", "_kable-output.R"))
+```
+
+```{r}
 #| label: packages
 library(readr)    # fast, consistent CSV reading
 library(readxl)   # Excel files (.xls and .xlsx)
@@ -111,6 +118,7 @@ baseline <- read_csv(baseline_path)
 
 ```{r}
 #| label: show-csv-readr
+#| render: !expr knitr::normal_print
 baseline
 ```
 
@@ -145,7 +153,8 @@ Two things stand out:
 Why are they text? Look at the values that aren't numbers:
 
 ```{r}
-#| label: find-non-numeric
+#| label: tbl-height-text
+#| tbl-cap: "Values in `Height_1(cm)` that can't be read as numbers"
 metadata_raw |>
   filter(is.na(suppressWarnings(as.numeric(`Height_1(cm)`))),
          !is.na(`Height_1(cm)`)) |>
@@ -214,7 +223,8 @@ It fails. `read_excel()` works out each column's type **separately for each shee
 The fix is the same pattern as in section 3: read every sheet as text, stack them, then let `type_convert()` guess the types once, across all rows together:
 
 ```{r}
-#| label: read-all-sheets
+#| label: tbl-visits
+#| tbl-cap: "Rows from each visit sheet after stacking"
 cell_counts <- excel_sheets(cells_path) |>
   set_names() |>
   map(\(sheet) read_excel(cells_path, sheet = sheet, col_types = "text")) |>
@@ -243,7 +253,8 @@ Always check a new import before you analyse it. These checks take seconds and c
 **Categories with inconsistent spelling.** `count()` shows every distinct value:
 
 ```{r}
-#| label: check-categories
+#| label: tbl-hiv-values
+#| tbl-cap: "HIV status values as imported"
 metadata |>
   count(hiv_status, sort = TRUE)
 ```
@@ -253,7 +264,8 @@ Eight spellings of two answers. Cleaning these up is the next step after importi
 **Duplicate participants.** Each participant should appear once:
 
 ```{r}
-#| label: check-dupes
+#| label: tbl-dupes
+#| tbl-cap: "Participant IDs that appear more than once"
 metadata |>
   get_dupes(pt_id) |>
   select(pt_id, dupe_count, sex, age, tb_diagnosis)
@@ -264,7 +276,8 @@ Two participants were entered twice. Decide whether to keep the first row or inv
 **Missing values per column:**
 
 ```{r}
-#| label: check-missing
+#| label: tbl-missing
+#| tbl-cap: "Missing values in each column"
 metadata |>
   summarise(across(everything(), \(x) sum(is.na(x)))) |>
   tidyr::pivot_longer(everything(), names_to = "column", values_to = "n_missing") |>
@@ -305,6 +318,8 @@ Use the dialog to explore, then **copy the code from Code Preview into your scri
 | Dates read as text | `bronc_date` is `<chr>` | Use `read_csv()`, or parse with `lubridate` |
 | Duplicate IDs | Row counts grow after a join | Check with `get_dupes()` before joining |
 | File open in Excel | Permission or lock errors on Windows | Close the file in Excel and read it again |
+
+: Common import problems and their fixes {#tbl-pitfalls}
 
 ## Next
 

@@ -49,6 +49,13 @@ For the theory behind these tests, with worked biomedical examples, see *Introdu
 Put the two cleaned files in your project's `data/` folder and load the packages. Every test in this tutorial is part of base R; the packages are for loading, reshaping and plotting the data.
 
 ```{r}
+#| label: kable-output
+#| include: false
+# Show R's tables as formatted tables on this page (see tutorials/_kable-output.R)
+source(here::here("tutorials", "_kable-output.R"))
+```
+
+```{r}
 #| label: packages
 library(readr)    # read the CSV files
 library(dplyr)    # data manipulation
@@ -136,6 +143,8 @@ For measurements, there's a fourth: **do the values roughly follow a normal (bel
 | Category | 2 categorical variables | Chi-square test | Fisher's exact test (small counts) |
 | Measurement | 2 measurements, same people | Pearson correlation | Spearman correlation |
 
+: Choosing a test by outcome, comparison and distribution {#tbl-choose-test}
+
 The rest of this tutorial works through that table, one test at a time.
 
 ## 3. Check the assumptions first
@@ -162,7 +171,8 @@ baseline |>
 **Test it.** The **Shapiro-Wilk test** has the null hypothesis "these values come from a normal distribution". A small p-value (below 0.05) is evidence that they don't. Check each group separately, because the assumption applies to each group:
 
 ```{r}
-#| label: shapiro
+#| label: tbl-shapiro
+#| tbl-cap: "Shapiro-Wilk test of BMI in each diagnosis group"
 baseline |>
   filter(!is.na(bmi)) |>
   group_by(tb_diagnosis) |>
@@ -263,12 +273,16 @@ ggplot(active_vs_ltbi, aes(tb_diagnosis, neutrophils_percent)) +
 ```
 
 ```{r}
-#| label: wilcoxon
+#| label: tbl-neutrophil-medians
+#| tbl-cap: "Neutrophil percentage in active TB and LTBI"
 active_vs_ltbi |>
   group_by(tb_diagnosis) |>
   summarise(n = sum(!is.na(neutrophils_percent)),
             median = median(neutrophils_percent, na.rm = TRUE))
+```
 
+```{r}
+#| label: wilcoxon
 wilcox.test(neutrophils_percent ~ tb_diagnosis, data = active_vs_ltbi, exact = FALSE)
 ```
 
@@ -305,7 +319,8 @@ You might be tempted to run a t-test on every pair of groups. With four groups t
 **Question:** does BMI differ across the four diagnosis groups? BMI looked normal in all four, so use ANOVA:
 
 ```{r}
-#| label: anova
+#| label: tbl-bmi-anova
+#| tbl-cap: "One-way ANOVA of BMI by diagnosis group"
 bmi_anova <- aov(bmi ~ tb_diagnosis, data = baseline)
 summary(bmi_anova)
 ```
@@ -444,7 +459,8 @@ wilcox.test(neutrophils_paired$Month6, neutrophils_paired$Baseline, paired = TRU
 **Question:** among people with active TB, is a negative sputum smear more common in people living with HIV? Make the table first:
 
 ```{r}
-#| label: smear-table
+#| label: tbl-smear-hiv
+#| tbl-cap: "Smear result by HIV status in active TB"
 active_tb <- baseline |>
   filter(tb_diagnosis == "Active TB") |>
   mutate(smear = if_else(smear_grade == "Negative", "Smear negative", "Smear positive"))
@@ -456,9 +472,14 @@ smear_hiv
 Check the expected counts, then run the test:
 
 ```{r}
-#| label: chi-square
+#| label: tbl-smear-expected
+#| tbl-cap: "Expected counts if smear result and HIV status were unrelated"
 smear_test <- chisq.test(smear_hiv)
 smear_test$expected
+```
+
+```{r}
+#| label: chi-square
 smear_test
 ```
 
@@ -485,7 +506,8 @@ For a 2×2 table, R applies **Yates' continuity correction** by default, which m
 **Question:** among people with TB detected by GeneXpert, is rifampicin-resistant TB more common in children (under 18)?
 
 ```{r}
-#| label: rif-table
+#| label: tbl-rif-age
+#| tbl-cap: "Rifampicin result by age group"
 tb_detected <- metadata |>
   filter(gene_xpert_rif %in% c("Resistant", "Sensitive")) |>
   mutate(age_group = if_else(age < 18, "Under 18", "18 and over"))
@@ -497,9 +519,14 @@ rif_age
 Only 16 children had TB detected, and only 2 had resistant TB. Try the chi-square test and R warns you:
 
 ```{r}
+#| label: tbl-rif-expected
+#| tbl-cap: "Expected counts for the rifampicin table"
+chisq.test(rif_age)$expected
+```
+
+```{r}
 #| label: rif-chisq-warning
 #| warning: true
-chisq.test(rif_age)$expected
 chisq.test(rif_age)
 ```
 
@@ -588,13 +615,18 @@ A p-value tells you whether a difference is likely to be real, not whether it **
 Go back to the BMI comparison from section 4. `t.test()` already gives the effect size in the original units: the difference in means and its confidence interval. Cohen's d takes a few lines:
 
 ```{r}
-#| label: effect-size
+#| label: tbl-bmi-summary
+#| tbl-cap: "BMI in controls and active TB"
 bmi_summary <- two_groups |>
   filter(!is.na(bmi)) |>
   group_by(tb_diagnosis) |>
   summarise(n = n(), mean = mean(bmi), sd = sd(bmi))
 bmi_summary
+```
 
+```{r}
+#| label: tbl-cohens-d
+#| tbl-cap: "Difference in mean BMI, pooled standard deviation and Cohen's d"
 # Difference in means (active TB minus control)
 difference <- diff(bmi_summary$mean)
 
@@ -692,6 +724,8 @@ The same table, with the assumptions and trade-offs, is in the printable [two-pa
 | How big is a difference in means? | Difference with 95% CI; Cohen's d | `t.test()` output; difference ÷ pooled SD |
 | Could the study detect a difference? | Power calculation | `power.t.test(n, delta, sd, power = 0.8)` |
 
+: Quick reference: tests and their R functions {#tbl-quick-reference}
+
 ## Common pitfalls
 
 | Problem | Symptom | Fix |
@@ -706,6 +740,8 @@ The same table, with the assumptions and trade-offs, is in the printable [two-pa
 | Significant read as important | A tiny difference reported as a finding | Judge the effect size, not the p-value |
 | Small study, no power | Real differences come out non-significant | Plan the sample size with `power.t.test()` before collecting data |
 
+: Common pitfalls with statistical tests {#tbl-pitfalls}
+
 ## References
 
 ::: {#refs}
@@ -713,6 +749,6 @@ The same table, with the assumptions and trade-offs, is in the printable [two-pa
 
 ## Next
 
-Tutorial 5 (coming soon) builds on these tests: post hoc comparisons to find which groups differ, correcting for multiple tests, effect sizes for every test, planning sample sizes, and regression, with an interactive app to try the tests yourself.
+Tutorial 5 (coming soon) builds on these tests: post hoc comparisons to find which groups differ, correcting for multiple tests, an effect size for every test, and planning sample sizes when several tests are run.
 
 ← Back to [Tutorial 3: Cleaning data in R](../03-clean-data-in-r/clean-data-in-r.qmd)

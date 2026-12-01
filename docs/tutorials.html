@@ -6,7 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
-<meta name="description" content="Practical tutorials in two tracks: bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment), and data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning).">
+<meta name="description" content="Practical tutorials in two tracks: data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning), and bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment).">
 
 <title>Tutorials – Devon Allies</title>
 <style>
@@ -83,13 +83,13 @@ ul.task-list li input[type="checkbox"] {
 
 <link rel="stylesheet" href="assets/css/styles.css">
 <meta property="og:title" content="Tutorials – Devon Allies">
-<meta property="og:description" content="Practical tutorials in two tracks: bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment), and data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning).">
+<meta property="og:description" content="Practical tutorials in two tracks: data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning), and bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment).">
 <meta property="og:image" content="https://devonallies.co.za/tutorials/images/tutorial-series.jpg">
 <meta property="og:site_name" content="Devon Allies">
 <meta property="og:image:height" content="768">
 <meta property="og:image:width" content="1376">
 <meta name="twitter:title" content="Tutorials – Devon Allies">
-<meta name="twitter:description" content="Practical tutorials in two tracks: bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment), and data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning).">
+<meta name="twitter:description" content="Practical tutorials in two tracks: data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning), and bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment).">
 <meta name="twitter:image" content="https://devonallies.co.za/tutorials/images/tutorial-series.jpg">
 <meta name="twitter:creator" content="@CompBioSeq">
 <meta name="twitter:site" content="@CompBioSeq">
@@ -337,8 +337,8 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">On this page</h2>
    
   <ul class="collapse">
-  <li><a href="#bioinformatics-on-the-command-line" id="toc-bioinformatics-on-the-command-line" class="nav-link active" data-scroll-target="#bioinformatics-on-the-command-line">Bioinformatics on the command line</a></li>
-  <li><a href="#data-science" id="toc-data-science" class="nav-link" data-scroll-target="#data-science">Data science</a></li>
+  <li><a href="#data-science" id="toc-data-science" class="nav-link active" data-scroll-target="#data-science">Data science</a></li>
+  <li><a href="#bioinformatics-on-the-command-line" id="toc-bioinformatics-on-the-command-line" class="nav-link" data-scroll-target="#bioinformatics-on-the-command-line">Bioinformatics on the command line</a></li>
   </ul>
 </nav>
 </nav>
@@ -353,12 +353,12 @@ ul.task-list li input[type="checkbox"] {
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
 <h1 class="title">Tutorials</h1>
-<p class="subtitle lead">Two hands-on tracks: bioinformatics on the command line, and data science in R and Python</p>
+<p class="subtitle lead">Two hands-on tracks: data science in R and Python, and bioinformatics on the command line</p>
 </div>
 
 <div>
   <div class="description">
-    Practical tutorials in two tracks: bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment), and data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning).
+    Practical tutorials in two tracks: data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning), and bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment).
   </div>
 </div>
 
@@ -376,11 +376,76 @@ ul.task-list li input[type="checkbox"] {
 
 
 <p>There are two tracks, and you can start either one. Each is a series: work through its parts in order, because each builds on the last.</p>
+<section id="data-science" class="level2">
+<h2 class="anchored" data-anchor-id="data-science">Data science</h2>
+<p><img src="tutorials/images/tutorial-series.jpg" class="series-banner img-fluid" alt="Illustration of CSV files flowing into an R cube and across to a Python cube"></p>
+<section id="about-this-track" class="level4 series-about">
+<h4 class="anchored" data-anchor-id="about-this-track"><i class="bi bi-info-circle"></i> About this track</h4>
+<p><strong>What you’ll learn:</strong> data analysis and modelling in R and Python: importing and cleaning study data in RStudio, working with the same data in pandas, statistical tests, and later machine learning.</p>
+<p><strong>The dataset:</strong> 500 fictional participants from a simulated bronchoalveolar lavage (BAL) study, with participant metadata and cell counts for each study visit. The raw files are deliberately messy, like real study data. No row describes a real person.</p>
+<p><a href="tutorials/data/bal_metadata.xlsx" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_metadata.xlsx</a> <a href="tutorials/data/bal_cell_counts.xlsx" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_cell_counts.xlsx</a> <a href="tutorials/data/bal_baseline.csv" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_baseline.csv</a></p>
+<p><strong>You’ll need:</strong> R and RStudio for every tutorial, plus Python from Tutorial 2 onwards.</p>
+<p><strong>Quick guide:</strong> <a href="guides/choosing-a-statistical-test/choosing-a-statistical-test.pdf"><i class="bi bi-file-earmark-pdf"></i> Choosing the right statistical test</a>, a two-page PDF that goes with Tutorial 4.</p>
+</section>
+<details class="pub-group">
+<summary>
+Latest: Choosing and running statistical tests in R
+</summary>
+<div class="tutorial-cards">
+<div class="pub-card tutorial-card">
+<p><span class="pub-year">Tutorial 1</span></p>
+<section id="importing-data-into-rstudio-with-r" class="level3 pub-title">
+<h3 class="pub-title anchored" data-anchor-id="importing-data-into-rstudio-with-r"><a href="./tutorials/01-import-data-in-r/import-data-in-r.html">Importing data into RStudio with R</a></h3>
+<p>CSV and Excel files, multiple sheets, and checking what you loaded</p>
+<p><span class="article-tag">R</span> <span class="article-tag">Data import</span></p>
+</section>
+</div>
+<div class="pub-card tutorial-card">
+<p><span class="pub-year">Tutorial 2</span></p>
+<section id="using-one-dataset-in-both-r-and-python" class="level3 pub-title">
+<h3 class="pub-title anchored" data-anchor-id="using-one-dataset-in-both-r-and-python"><a href="./tutorials/02-r-and-python/r-and-python-dataframes.html">Using one dataset in both R and Python</a></h3>
+<p>Pass an R data frame to pandas and back with reticulate</p>
+<p><span class="article-tag">R</span> <span class="article-tag">Python</span> <span class="article-tag">Interoperability</span></p>
+</section>
+</div>
+<div class="pub-card tutorial-card">
+<p><span class="pub-year">Tutorial 3</span></p>
+<section id="cleaning-data-in-r" class="level3 pub-title">
+<h3 class="pub-title anchored" data-anchor-id="cleaning-data-in-r"><a href="./tutorials/03-clean-data-in-r/clean-data-in-r.html">Cleaning data in R</a></h3>
+<p>Consistent categories, dates, impossible values and a record of every decision</p>
+<p><span class="article-tag">R</span> <span class="article-tag">Data cleaning</span></p>
+</section>
+</div>
+<div class="pub-card tutorial-card">
+<p><span class="pub-year">Tutorial 4</span></p>
+<section id="choosing-and-running-statistical-tests-in-r" class="level3 pub-title">
+<h3 class="pub-title anchored" data-anchor-id="choosing-and-running-statistical-tests-in-r"><a href="./tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Choosing and running statistical tests in R</a></h3>
+<p>What each common test does, when to use it, and how to run it in RStudio</p>
+<p><span class="article-tag">R</span> <span class="article-tag">Statistics</span></p>
+</section>
+</div>
+</div>
+</details>
+<section id="coming-next" class="level3">
+<h3 class="anchored" data-anchor-id="coming-next">Coming next</h3>
+<div class="series-upcoming">
+<div class="upcoming-item">
+<p><span class="upcoming-number">5</span> <span class="upcoming-text"><strong>Which groups differ?</strong> Post hoc tests, multiple testing and effect sizes</span></p>
+</div>
+<div class="upcoming-item">
+<p><span class="upcoming-number">6</span> <span class="upcoming-text"><strong>Regression</strong>: linear and logistic models, for questions with more than one explanatory variable</span></p>
+</div>
+<div class="upcoming-item">
+<p><span class="upcoming-number">7</span> <span class="upcoming-text"><strong>Machine learning</strong>: building and evaluating a predictive model in Python</span></p>
+</div>
+</div>
+</section>
+</section>
 <section id="bioinformatics-on-the-command-line" class="level2">
 <h2 class="anchored" data-anchor-id="bioinformatics-on-the-command-line">Bioinformatics on the command line</h2>
 <p><img src="tutorials/images/command-line-series.jpg" class="series-banner img-fluid" alt="Illustration of a DNA double helix turning into a network of connected points, with circular genome plots in the background"></p>
-<section id="about-this-track" class="level4 series-about">
-<h4 class="anchored" data-anchor-id="about-this-track"><i class="bi bi-info-circle"></i> About this track</h4>
+<section id="about-this-track-1" class="level4 series-about">
+<h4 class="anchored" data-anchor-id="about-this-track-1"><i class="bi bi-info-circle"></i> About this track</h4>
 <p><strong>What you’ll learn:</strong> working in a Linux terminal, finding and downloading public sequencing data, the file formats of genomics, read quality control and alignment, step by step.</p>
 <p><strong>The data:</strong> real, public whole-genome sequencing of <em>Mycobacterium tuberculosis</em> from a study in the Western Cape (European Nucleotide Archive project <a href="https://www.ebi.ac.uk/ena/browser/view/PRJEB43283">PRJEB43283</a>), and the H37Rv reference genome. Part 2 shows how to find and download it.</p>
 <p><strong>You’ll need:</strong> a terminal (Ubuntu or another Linux, macOS, or Windows with WSL) and micromamba to install the tools. Part 1 covers both.</p>
@@ -440,76 +505,14 @@ Latest: Choosing an aligner: BWA-MEM, Bowtie2, minimap2 and HISAT2
 </div>
 </div>
 </details>
-<section id="coming-next" class="level3">
-<h3 class="anchored" data-anchor-id="coming-next">Coming next</h3>
+<section id="coming-next-1" class="level3">
+<h3 class="anchored" data-anchor-id="coming-next-1">Coming next</h3>
 <div class="series-upcoming">
 <div class="upcoming-item">
 <p><span class="upcoming-number">7</span> <span class="upcoming-text"><strong>Variant calling</strong>: finding where each genome differs from the reference</span></p>
 </div>
 <div class="upcoming-item">
 <p><span class="upcoming-number">8</span> <span class="upcoming-text"><strong>Annotating variants</strong>: what each change does, using tools run in Docker</span></p>
-</div>
-</div>
-</section>
-</section>
-<section id="data-science" class="level2">
-<h2 class="anchored" data-anchor-id="data-science">Data science</h2>
-<p><img src="tutorials/images/tutorial-series.jpg" class="series-banner img-fluid" alt="Illustration of CSV files flowing into an R cube and across to a Python cube"></p>
-<section id="about-this-track-1" class="level4 series-about">
-<h4 class="anchored" data-anchor-id="about-this-track-1"><i class="bi bi-info-circle"></i> About this track</h4>
-<p><strong>What you’ll learn:</strong> data analysis and modelling in R and Python: importing and cleaning study data in RStudio, working with the same data in pandas, statistical tests, and later machine learning.</p>
-<p><strong>The dataset:</strong> 500 fictional participants from a simulated bronchoalveolar lavage (BAL) study, with participant metadata and cell counts for each study visit. The raw files are deliberately messy, like real study data. No row describes a real person.</p>
-<p><a href="tutorials/data/bal_metadata.xlsx" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_metadata.xlsx</a> <a href="tutorials/data/bal_cell_counts.xlsx" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_cell_counts.xlsx</a> <a href="tutorials/data/bal_baseline.csv" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_baseline.csv</a></p>
-<p><strong>You’ll need:</strong> R and RStudio for every tutorial, plus Python from Tutorial 2 onwards.</p>
-<p><strong>Quick guide:</strong> <a href="guides/choosing-a-statistical-test/choosing-a-statistical-test.pdf"><i class="bi bi-file-earmark-pdf"></i> Choosing the right statistical test</a>, a two-page PDF that goes with Tutorial 4.</p>
-</section>
-<details class="pub-group">
-<summary>
-Latest: Choosing and running statistical tests in R
-</summary>
-<div class="tutorial-cards">
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 1</span></p>
-<section id="importing-data-into-rstudio-with-r" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="importing-data-into-rstudio-with-r"><a href="./tutorials/01-import-data-in-r/import-data-in-r.html">Importing data into RStudio with R</a></h3>
-<p>CSV and Excel files, multiple sheets, and checking what you loaded</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Data import</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 2</span></p>
-<section id="using-one-dataset-in-both-r-and-python" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="using-one-dataset-in-both-r-and-python"><a href="./tutorials/02-r-and-python/r-and-python-dataframes.html">Using one dataset in both R and Python</a></h3>
-<p>Pass an R data frame to pandas and back with reticulate</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Python</span> <span class="article-tag">Interoperability</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 3</span></p>
-<section id="cleaning-data-in-r" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="cleaning-data-in-r"><a href="./tutorials/03-clean-data-in-r/clean-data-in-r.html">Cleaning data in R</a></h3>
-<p>Consistent categories, dates, impossible values and a record of every decision</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Data cleaning</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 4</span></p>
-<section id="choosing-and-running-statistical-tests-in-r" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="choosing-and-running-statistical-tests-in-r"><a href="./tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Choosing and running statistical tests in R</a></h3>
-<p>What each common test does, when to use it, and how to run it in RStudio</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Statistics</span></p>
-</section>
-</div>
-</div>
-</details>
-<section id="coming-next-1" class="level3">
-<h3 class="anchored" data-anchor-id="coming-next-1">Coming next</h3>
-<div class="series-upcoming">
-<div class="upcoming-item">
-<p><span class="upcoming-number">5</span> <span class="upcoming-text"><strong>Specialised tests</strong>: post hoc comparisons, multiple testing and regression, with an interactive app to run them</span></p>
-</div>
-<div class="upcoming-item">
-<p><span class="upcoming-number">6</span> <span class="upcoming-text"><strong>Machine learning</strong>: building and evaluating a predictive model in Python</span></p>
 </div>
 </div>
 

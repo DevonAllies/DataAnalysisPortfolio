@@ -436,8 +436,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<details class="series-box"><summary>Tutorial 2 of the series: Data science</summary><ul><li>Tutorial 1: <a href="../../tutorials/01-import-data-in-r/import-data-in-r.html">Importing data into RStudio with R</a></li><li>Tutorial 2: <strong>Using one dataset in both R and Python</strong> (this one)</li><li>Tutorial 3: <a href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html">Cleaning data in R</a></li><li>Tutorial 4: <a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Choosing and running statistical tests in R</a></li></ul></details>
-<nav class="series-panel" aria-label="In this series" hidden=""><p class="series-panel-title">In this series</p><p class="series-panel-name">Data science</p><ol class="series-panel-list"><li><a href="../../tutorials/01-import-data-in-r/import-data-in-r.html"><span class="series-panel-num">1</span><span>Importing data into RStudio with R</span></a></li><li class="current" aria-current="page"><span class="series-panel-num">2</span><span>Using one dataset in both R and Python</span></li><li><a href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html"><span class="series-panel-num">3</span><span>Cleaning data in R</span></a></li><li><a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html"><span class="series-panel-num">4</span><span>Choosing and running statistical tests in R</span></a></li></ol><div class="series-panel-pager"><a class="series-panel-prev" href="../../tutorials/01-import-data-in-r/import-data-in-r.html">← Previous</a><a class="series-panel-next" href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html">Next →</a></div></nav>
+<details class="series-box"><summary>Tutorial 2 of the series: Data science</summary><ul><li>Tutorial 1: <a href="../../tutorials/01-import-data-in-r/import-data-in-r.html">Importing data into RStudio with R</a></li><li>Tutorial 2: <strong>Using one dataset in both R and Python</strong> (this one)</li><li>Tutorial 3: <a href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html">Cleaning data in R</a></li><li>Tutorial 4: <a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Choosing and running statistical tests in R</a></li><li>Tutorial 5: Which groups differ? Post hoc tests, multiple testing and effect sizes in R <em>(coming soon)</em></li></ul></details>
+<nav class="series-panel" aria-label="In this series" hidden=""><p class="series-panel-title">In this series</p><p class="series-panel-name">Data science</p><ol class="series-panel-list"><li><a href="../../tutorials/01-import-data-in-r/import-data-in-r.html"><span class="series-panel-num">1</span><span>Importing data into RStudio with R</span></a></li><li class="current" aria-current="page"><span class="series-panel-num">2</span><span>Using one dataset in both R and Python</span></li><li><a href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html"><span class="series-panel-num">3</span><span>Cleaning data in R</span></a></li><li><a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html"><span class="series-panel-num">4</span><span>Choosing and running statistical tests in R</span></a></li><li class="upcoming"><span class="series-panel-num">5</span><span>Which groups differ? Post hoc tests, multiple testing and effect sizes in R <em>(coming soon)</em></span></li></ol><div class="series-panel-pager"><a class="series-panel-prev" href="../../tutorials/01-import-data-in-r/import-data-in-r.html">← Previous</a><a class="series-panel-next" href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html">Next →</a></div></nav>
 <div class="callout callout-style-default callout-note callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -656,6 +656,12 @@ Figure&nbsp;1: Median BAL lymphocyte percentage by TB diagnosis and HIV status, 
 <section id="what-changes-when-data-crosses-over" class="level2">
 <h2 class="anchored" data-anchor-id="what-changes-when-data-crosses-over">5. What changes when data crosses over</h2>
 <p>Most columns convert the way you’d expect:</p>
+<div id="tbl-type-mapping" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-type-mapping-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: How R types arrive in pandas, and back in R
+</figcaption>
+<div aria-describedby="tbl-type-mapping-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
 <thead>
 <tr class="header">
@@ -697,6 +703,9 @@ Figure&nbsp;1: Median BAL lymphocyte percentage by TB diagnosis and HIV status, 
 </tr>
 </tbody>
 </table>
+</div>
+</figure>
+</div>
 <p>Two conversions need care, because neither raises an error.</p>
 <section id="pitfall-1-integer-columns-with-missing-values" class="level3">
 <h3 class="anchored" data-anchor-id="pitfall-1-integer-columns-with-missing-values">Pitfall 1: integer columns with missing values</h3>
@@ -704,15 +713,38 @@ Figure&nbsp;1: Median BAL lymphocyte percentage by TB diagnosis and HIV status, 
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>demo <span class="ot">&lt;-</span> <span class="fu">data.frame</span>(<span class="at">minutes =</span> <span class="fu">c</span>(<span class="dv">120</span>L, <span class="cn">NA</span>, <span class="dv">95</span>L))   <span class="co"># 120L means "integer 120"</span></span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>demo</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>  minutes
-1     120
-2      NA
-3      95</code></pre>
+<div id="tbl-int-na" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-int-na-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: An integer column with a missing value, in R
+</figcaption>
+<div aria-describedby="tbl-int-na-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">minutes</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">120</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">NA</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">95</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>r.demo</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>r.demo</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>      minutes
 0         120
@@ -722,11 +754,11 @@ Figure&nbsp;1: Median BAL lymphocyte percentage by TB diagnosis and HIV status, 
 </div>
 <p>The missing value became <code>-2147483648</code>, and any average you calculate in Python is now wrong. Convert integer columns to doubles in R before sending them:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>demo <span class="ot">&lt;-</span> demo <span class="sc">|&gt;</span></span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">where</span>(is.integer), as.double))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>demo <span class="ot">&lt;-</span> demo <span class="sc">|&gt;</span></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">where</span>(is.integer), as.double))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>r.demo</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>r.demo</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>   minutes
 0    120.0
@@ -752,20 +784,20 @@ Tip
 <h3 class="anchored" data-anchor-id="pitfall-2-dates">Pitfall 2: dates</h3>
 <p>R <code>Date</code> columns arrive as a column of plain Python <code>date</code> objects (dtype <code>object</code>), not as pandas dates:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(bal[<span class="st">"bronc_date"</span>].dtype)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(bal[<span class="st">"bronc_date"</span>].dtype)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>object</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">type</span>(bal[<span class="st">"bronc_date"</span>].iloc[<span class="dv">0</span>]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">type</span>(bal[<span class="st">"bronc_date"</span>].iloc[<span class="dv">0</span>]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>&lt;class 'datetime.date'&gt;</code></pre>
 </div>
 </div>
 <p>Date methods such as <code>.dt.year</code> won’t work until you convert the column:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>bal[<span class="st">"bronc_date"</span>] <span class="op">=</span> pd.to_datetime(bal[<span class="st">"bronc_date"</span>])</span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>bal[<span class="st">"bronc_year"</span>] <span class="op">=</span> bal[<span class="st">"bronc_date"</span>].dt.year</span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>bal.groupby(<span class="st">"bronc_year"</span>).size()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>bal[<span class="st">"bronc_date"</span>] <span class="op">=</span> pd.to_datetime(bal[<span class="st">"bronc_date"</span>])</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>bal[<span class="st">"bronc_year"</span>] <span class="op">=</span> bal[<span class="st">"bronc_date"</span>].dt.year</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>bal.groupby(<span class="st">"bronc_year"</span>).size()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>bronc_year
 2016    101
@@ -781,6 +813,12 @@ dtype: int64</code></pre>
 </section>
 <section id="common-pitfalls" class="level2">
 <h2 class="anchored" data-anchor-id="common-pitfalls">Common pitfalls</h2>
+<div id="tbl-pitfalls" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-pitfalls-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3: Common problems when passing data between R and Python
+</figcaption>
+<div aria-describedby="tbl-pitfalls-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 <table class="caption-top table">
 <colgroup>
 <col style="width: 33%">
@@ -827,6 +865,9 @@ dtype: int64</code></pre>
 </tr>
 </tbody>
 </table>
+</div>
+</figure>
+</div>
 </section>
 <section id="going-further" class="level2">
 <h2 class="anchored" data-anchor-id="going-further">Going further</h2>

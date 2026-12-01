@@ -37,6 +37,13 @@ This tutorial uses the same **simulated** BAL study extract as [Tutorial 1](../0
 [Tutorial 1](../01-import-data-in-r/import-data-in-r.qmd) imported the study metadata and found problems with `count()` and `get_dupes()`. This tutorial fixes them. Load the packages (install any you're missing with `install.packages()`):
 
 ```{r}
+#| label: kable-output
+#| include: false
+# Show R's tables as formatted tables on this page (see tutorials/_kable-output.R)
+source(here::here("tutorials", "_kable-output.R"))
+```
+
+```{r}
 #| label: packages
 library(readr)      # type_convert(), write_csv()
 library(readxl)     # read the Excel file
@@ -86,7 +93,8 @@ Do all cleaning in code and leave `bal_metadata.xlsx` untouched. If you change y
 Start by counting how many different values each text column holds. A column with two possible answers shouldn't have eight:
 
 ```{r}
-#| label: audit
+#| label: tbl-audit
+#| tbl-cap: "Number of different values in each text column, before cleaning"
 metadata |>
   summarise(across(where(is.character), \(x) n_distinct(x, na.rm = TRUE))) |>
   tidyr::pivot_longer(everything(), names_to = "column", values_to = "distinct_values") |>
@@ -116,7 +124,8 @@ compare <- function(before, after) {
 Participant IDs should be `SP` followed by five digits. `str_detect()` with a regular expression finds any that aren't:
 
 ```{r}
-#| label: bad-ids
+#| label: tbl-bad-ids
+#| tbl-cap: "Participant IDs that don't match the pattern SP plus five digits"
 metadata |>
   filter(!str_detect(pt_id, "^SP\\d{5}$")) |>
   select(pt_id)
@@ -147,7 +156,8 @@ n_distinct(metadata_clean$pt_id)
 Most spelling problems are differences in capitals and abbreviations. Lower-case everything first with `tolower()`, so "FEMALE", "Female" and "female" all become "female" and you only have to list each answer once. Then use `case_when()` to say which values mean what. Each line is a condition on the left of `~` and the value to use when it's true on the right:
 
 ```{r}
-#| label: sex
+#| label: tbl-sex
+#| tbl-cap: "Spellings of `sex` before and after cleaning"
 clean_sex <- function(x) {
   x <- tolower(x)
   case_when(
@@ -164,7 +174,8 @@ Eight spellings become two clean values, one row each. `case_when()` returns `NA
 The yes/no columns (`drug_use`, `vaping`, `art`) and `hiv_status` follow the same pattern, so one function cleans them all with `across()`:
 
 ```{r}
-#| label: yes-no
+#| label: tbl-hiv-status
+#| tbl-cap: "HIV status after cleaning"
 clean_yes_no <- function(x) {
   x <- tolower(x)
   case_when(
@@ -196,7 +207,8 @@ metadata_clean |> count(hiv_status)
 The IGRA result and ethnicity have more than two answers, but the same approach works: list every spelling of each answer.
 
 ```{r}
-#| label: igra-ethnicity
+#| label: tbl-igra
+#| tbl-cap: "IGRA result spellings before and after cleaning"
 igra_raw <- tolower(metadata_clean$igra_result)
 
 igra_clean <- case_when(
@@ -206,7 +218,11 @@ igra_clean <- case_when(
 )
 
 compare(metadata_clean$igra_result, igra_clean)
+```
 
+```{r}
+#| label: tbl-ethnicity
+#| tbl-cap: "Ethnicity spellings before and after cleaning"
 ethnicity_raw <- tolower(metadata_clean$ethnicity)
 
 ethnicity_clean <- case_when(
@@ -234,7 +250,8 @@ Some columns can't be cleaned by fixing capitals alone. You have to decide what 
 **Smoking status** has `ex`, `Ex-smoker` and `Former`, which clearly mean the same thing, and `yes` for current smokers. But it also has both `never` and `no`. "No" probably means "doesn't smoke now", which could include former smokers who answered loosely. Here we treat `no` as "Never", **and write that decision down** (see section 9):
 
 ```{r}
-#| label: smoking
+#| label: tbl-smoking
+#| tbl-cap: "Smoking status before and after cleaning"
 smoking_raw <- tolower(metadata_clean$smoking_status)
 
 smoking <- case_when(
@@ -252,7 +269,8 @@ metadata_clean <- metadata_clean |>
 **Drug type** needs local knowledge: *tik* is South African slang for crystal methamphetamine, so `tik` and `crystal meth` are the same drug. Only one value changes. The last line, `TRUE ~ drug_type`, is a condition that is always true, so every value not matched above it keeps its current value. `str_to_sentence()` then fixes the capitals:
 
 ```{r}
-#| label: drug-type
+#| label: tbl-drug-type
+#| tbl-cap: "Drug type after cleaning"
 metadata_clean <- metadata_clean |>
   mutate(
     drug_type = tolower(drug_type),
@@ -277,7 +295,8 @@ Since dplyr 1.1.0 you can write the catch-all as `.default = drug_type` instead 
 **Sputum smear grade** was recorded in 21 ways, including `+2`, `2 +`, `two plus` and `0` for negative. Removing spaces first leaves fewer variants to list. The grades have a natural order, so store them as an **ordered factor**; later analyses can then treat Scanty < 1+ < 2+ < 3+ correctly:
 
 ```{r}
-#| label: smear
+#| label: tbl-smear
+#| tbl-cap: "Smear grade after cleaning"
 smear_raw <- metadata_clean$smear_grade |>
   tolower() |>
   str_remove_all("\\s")
@@ -302,7 +321,8 @@ metadata_clean |> count(smear_grade)
 **Chest X-ray findings** are closer to free text. `case_when()` can test keywords with `str_detect()` as well as exact values. It checks the conditions from top to bottom and uses the first one that's true, so the order matters, and so does choosing the right keyword:
 
 ```{r}
-#| label: cxr-trap
+#| label: tbl-cxr-trap
+#| tbl-cap: 'Chest X-ray findings the "contains normal" shortcut would call normal'
 cxr_original <- metadata_clean$cxr_finding
 cxr <- tolower(cxr_original)
 
@@ -325,7 +345,8 @@ options(width = 120)
 ```
 
 ```{r}
-#| label: cxr
+#| label: tbl-cxr
+#| tbl-cap: "Chest X-ray findings before and after cleaning"
 metadata_clean <- metadata_clean |>
   mutate(cxr_finding = case_when(
     cxr %in% c("normal", "nad", "no abnormality") ~ "Normal",
@@ -364,7 +385,8 @@ n_distinct(referral_key)
 Then write one row per remaining variant, and join:
 
 ```{r}
-#| label: referral-lookup
+#| label: tbl-referral
+#| tbl-cap: "Referral sites after matching to the lookup table"
 referral_lookup <- tribble(
   ~referral_key,     ~referral_site,
   "bellville",       "Bellville CHC",
@@ -408,7 +430,8 @@ metadata_clean |> count(referral_site)
 Tutorial 1 treated `N/A` and `ND` as missing. For most columns that's right, but not for the rifampicin-resistance result (`GeneXpert_RIF`). In the Excel file it holds `Sensitive`, `Resistant` and `Indeterminate`, plus three codes: `N/A`, `Not applicable` and `ND` (not done). They look like three different things. Read the original text again and check where they occur:
 
 ```{r}
-#| label: rif-codes
+#| label: tbl-rif-codes
+#| tbl-cap: "GeneXpert result for the rows coded N/A, Not applicable or ND for rifampicin"
 rif_original <- read_excel(metadata_path, sheet = "MetaData", col_types = "text") |>
   transmute(pt_id = toupper(Pt_ID), mtb_result = tolower(GeneXpert_Res), rif = GeneXpert_RIF) |>
   distinct()
@@ -425,7 +448,8 @@ The fix is to **derive** the RIF result from the rule instead of relying on whic
 The MTB result also has three labels for a failed test: `Error`, `Invalid` and `Indeterminate`. None of them gives a usable result, and each group is small, so combine them into one "No result" category:
 
 ```{r}
-#| label: genexpert
+#| label: tbl-genexpert
+#| tbl-cap: "GeneXpert results before and after cleaning"
 xpert_original <- metadata_clean$gene_xpert_res
 xpert_raw <- tolower(xpert_original)
 
@@ -448,7 +472,8 @@ compare(xpert_original, metadata_clean$gene_xpert_res)
 Now compare the original RIF codes with the derived result. Joining by `pt_id` lines each participant's original code up with their clean value:
 
 ```{r}
-#| label: rif-compare
+#| label: tbl-rif-compare
+#| tbl-cap: "Rifampicin results in the original file and after cleaning"
 rif_check <- rif_original |>
   left_join(select(metadata_clean, pt_id, gene_xpert_rif), by = "pt_id")
 
@@ -466,7 +491,8 @@ When one column depends on another, derive it from the rule rather than trusting
 `date_seen` was entered as text in several formats:
 
 ```{r}
-#| label: date-formats
+#| label: tbl-date-formats
+#| tbl-cap: "Dates not written as DD/MM/YYYY (first eight)"
 metadata_clean |>
   filter(!str_detect(date_seen, "^\\d{2}/\\d{2}/\\d{4}$")) |>
   distinct(date_seen) |>
@@ -509,7 +535,8 @@ A US-format date such as `03/04/2018` is a valid day-month-year date too (3 Apri
 `summary()` quickly shows values that can't be right:
 
 ```{r}
-#| label: summary-measures
+#| label: tbl-summary-raw
+#| tbl-cap: "Summary of age, height and weight before cleaning"
 metadata_clean |>
   select(age, height_1_cm, height_2_cm, weight_1_kg, weight_2_kg) |>
   summary()
@@ -534,7 +561,8 @@ The errors are recognisable: `999` and `500` used as "missing" codes, a minus si
 2. Use the mean of the remaining measurements. If one is missing, use the other.
 
 ```{r}
-#| label: measurements
+#| label: tbl-summary-clean
+#| tbl-cap: "Summary of height, weight and BMI after cleaning"
 # Keep values inside the range; anything else becomes NA
 plausible <- function(x, lower, upper) {
   case_when(
@@ -566,7 +594,8 @@ Heights and weights are now in a believable range. Three participants have no va
 Now check the variable you **derived**. The lowest BMI is below 10, which is barely compatible with life:
 
 ```{r}
-#| label: low-bmi
+#| label: tbl-low-bmi
+#| tbl-cap: "Participants with a BMI below 13"
 metadata_clean |>
   filter(bmi < 13) |>
   select(pt_id, age, height_cm, weight_kg, bmi) |>
@@ -584,7 +613,8 @@ Choose plausible ranges **before** you look at the results, and base them on bio
 Some problems only appear when you compare columns. `study_group` looks like `tb_diagnosis`:
 
 ```{r}
-#| label: study-group
+#| label: tbl-study-group
+#| tbl-cap: "Rows where `study_group` matches `tb_diagnosis`"
 metadata_clean |> count(study_group == tb_diagnosis)
 ```
 
@@ -593,7 +623,8 @@ They're identical on every row, so drop `study_group`; keeping two copies invite
 The very low BMIs from section 7 could be real or a recording error, and the data alone can't tell you which. **Don't guess: flag the rows** and send the list to the study team:
 
 ```{r}
-#| label: flag
+#| label: tbl-review-bmi
+#| tbl-cap: "Rows flagged for a BMI review"
 metadata_clean <- metadata_clean |>
   select(-study_group) |>
   mutate(review_bmi = !is.na(bmi) & bmi < 13)
@@ -623,7 +654,8 @@ glimpse(metadata_clean)
 A final check, the same audit as section 2:
 
 ```{r}
-#| label: audit-after
+#| label: tbl-audit-after
+#| tbl-cap: "Number of different values in each text column, after cleaning"
 metadata_clean |>
   summarise(across(where(\(x) is.character(x) | is.factor(x)), \(x) n_distinct(x, na.rm = TRUE))) |>
   tidyr::pivot_longer(everything(), names_to = "column", values_to = "distinct_values")
@@ -659,6 +691,9 @@ Every judgement call made above, in one place. Keep a table like this with your 
 | Height, weight | Values outside 100–220 cm and 25–250 kg set to `NA`; mean of two measurements | 41 |
 | `bmi` | BMI below 13 flagged in `review_bmi`, not changed | 6 |
 | `study_group` | Dropped (identical to `tb_diagnosis`) | — |
+
+: Cleaning decisions and the rows each one affected {#tbl-decisions}
+
 ## Try it yourself
 
 Two columns are left for you, using the same patterns:
@@ -680,6 +715,8 @@ Two columns are left for you, using the same patterns:
 | Silent fixes to conflicting data | Nobody knows a value was changed | Flag rows for review instead |
 | Vector named like a column | `mutate(sex = sex)` silently keeps the old column | Give cleaned vectors their own names (`sex_clean`) |
 | Alphabetical categories | Tables start with "Active TB" | Set factor levels in a sensible order |
+
+: Common cleaning problems and their fixes {#tbl-pitfalls}
 
 ## Next
 
