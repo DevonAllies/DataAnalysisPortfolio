@@ -151,11 +151,11 @@ band means the same thing every month:
 
 | Band | Score | Default rate (training) |
 |---|---|---|
-| E | below 513 | 34.6% |
-| D | 513–526 | 22.9% |
-| C | 526–536 | 16.7% |
-| B | 536–547 | 13.5% |
-| A | above 547 | 9.1% |
+| E | 513 or below | 34.6% |
+| D | 514–526 | 22.9% |
+| C | 527–536 | 16.7% |
+| B | 537–547 | 13.5% |
+| A | 548 or above | 9.1% |
 
 Across all scored loans, approving bands A to C would accept 57%
 of applicants, with default rates of 17% or lower in each band.
