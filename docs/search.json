@@ -424,7 +424,7 @@
     "href": "projects/credit-risk-pipeline/index.html#next-steps",
     "title": "Credit Risk Pipeline on Databricks",
     "section": "Next steps",
-    "text": "Next steps\n\nImprove the features, compare a binned (weight-of-evidence) scorecard, and tune hyperparameters\nCheck calibration, so predicted default probabilities match observed default rates\nSchedule the pipeline as a Databricks job, with monitoring for data drift and model performance"
+    "text": "Next steps\n\nImprove the features, compare a binned (weight-of-evidence) scorecard, and tune hyperparameters\nCheck calibration, so predicted default probabilities match observed default rates\nSchedule the pipeline as a Databricks job, with monitoring for data drift and model performance\nFollow-up: the credit risk scorecard builds the weight-of-evidence scorecard, deploys it as a monthly Databricks job and monitors it for drift"
   },
   {
     "objectID": "projects/chrx-rnaseq/index.html",
@@ -487,7 +487,7 @@
     "href": "projects.html",
     "title": "Projects",
     "section": "",
-    "text": "Analyses, pipelines and models across genomics, clinical research, public health and finance. Filter by topic or tool with the Categories list or the tags on each card, or search above the cards.\n\n\n\n\n\n\n    \n      \n      \n    \n\n\n\n\n\n\n\n\n\n\nCredit Risk Pipeline on Databricks\n\n\n\nFinance\n\nMachine learning\n\nData engineering\n\nDatabricks\n\nPython\n\n\n\nA bronze/silver/gold lakehouse pipeline on Databricks that cleans messy lending data, builds a leakage-free loan table and trains MLflow-tracked default models, with a…\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nDatabricks Data Pipeline: Simulated BAL Study\n\n\n\nClinical research\n\nMachine learning\n\nData engineering\n\nDatabricks\n\nPython\n\n\n\nBronze, silver and gold Delta tables, tested cleaning functions, MLflow model tracking and a Streamlit demo, built on simulated clinical data.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nCompartmental TB Diagnostics: A Simulated BAL Cytokine Cohort\n\n\n\nClinical research\n\nStatistics\n\nR\n\n\n\nCompartmental TB diagnostics on a simulated BAL cytokine cohort: cleaning and statistics in R, building towards a 3-class classifier for active TB, LTBI and uninfected.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nDifferential Expression Analysis of Chromosome X RNA-seq Data\n\n\n\nBioinformatics\n\nStatistics\n\nR\n\n\n\nSex-based differential expression on chromosome X from 12 paired-end RNA-seq samples, using a Nextflow pipeline with HISAT2 and StringTie, and Ballgown in R.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nCOVID-19 Blood Counts and Patient Outcomes\n\n\n\nPublic health\n\nExploratory analysis\n\nStatistics\n\nPython\n\nR\n\n\n\nExploratory data analysis of complete blood count data from COVID-19 patients in Bangladesh, comparing patient outcomes by age, sex and blood markers in Python and R.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nUsing R and Python Together in Data Science\n\n\n\nBioinformatics\n\nMachine learning\n\nR\n\nPython\n\n\n\nA cross-language workflow on high-dimensional gene expression data: PCA with Python’s scikit-learn and statistical tables with R’s gtsummary, linked by reticulate.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nGlobal Tuberculosis Trends, 2000–2024\n\n\n\nPublic health\n\nExploratory analysis\n\nMachine learning\n\nPython\n\n\n\nExploratory analysis of global tuberculosis indicators from 2000 to 2024: South Africa’s trends, drivers of TB burden, and a forecast against the End TB 2030 targets.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nA Nextflow Pipeline for Whole-Genome Variant Calling\n\n\n\nBioinformatics\n\nData engineering\n\nNextflow\n\n\n\nA modular Nextflow DSL2 pipeline that takes paired-end whole-genome sequencing reads to joint-called, filtered variants with BWA-MEM, SAMtools and GATK, built to run on a…\n\n\n\n2024\n\n\n\n\n\n\nNo matching items"
+    "text": "Analyses, pipelines and models across genomics, clinical research, public health and finance. Filter by topic or tool with the Categories list or the tags on each card, or search above the cards.\n\n\n\n\n\n\n    \n      \n      \n    \n\n\n\n\n\n\n\n\n\n\nCredit Risk Scorecard: Deployed and Monitored\n\n\n\nFinance\n\nCredit risk\n\nMachine learning\n\nDatabricks\n\nSQL\n\nPower BI\n\n\n\nWoE/IV scorecard built on a simulated South African lender, deployed as a scheduled Databricks job with MLflow versioning, PSI monitoring, SQL reporting views and a Power BI…\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nCredit Risk Pipeline on Databricks\n\n\n\nFinance\n\nMachine learning\n\nData engineering\n\nDatabricks\n\nPython\n\n\n\nA bronze/silver/gold lakehouse pipeline on Databricks that cleans messy lending data, builds a leakage-free loan table and trains MLflow-tracked default models, with a…\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nDatabricks Data Pipeline: Simulated BAL Study\n\n\n\nClinical research\n\nMachine learning\n\nData engineering\n\nDatabricks\n\nPython\n\n\n\nBronze, silver and gold Delta tables, tested cleaning functions, MLflow model tracking and a Streamlit demo, built on simulated clinical data.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nCompartmental TB Diagnostics: A Simulated BAL Cytokine Cohort\n\n\n\nClinical research\n\nStatistics\n\nR\n\n\n\nCompartmental TB diagnostics on a simulated BAL cytokine cohort: cleaning and statistics in R, building towards a 3-class classifier for active TB, LTBI and uninfected.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nDifferential Expression Analysis of Chromosome X RNA-seq Data\n\n\n\nBioinformatics\n\nStatistics\n\nR\n\n\n\nSex-based differential expression on chromosome X from 12 paired-end RNA-seq samples, using a Nextflow pipeline with HISAT2 and StringTie, and Ballgown in R.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nCOVID-19 Blood Counts and Patient Outcomes\n\n\n\nPublic health\n\nExploratory analysis\n\nStatistics\n\nPython\n\nR\n\n\n\nExploratory data analysis of complete blood count data from COVID-19 patients in Bangladesh, comparing patient outcomes by age, sex and blood markers in Python and R.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nUsing R and Python Together in Data Science\n\n\n\nBioinformatics\n\nMachine learning\n\nR\n\nPython\n\n\n\nA cross-language workflow on high-dimensional gene expression data: PCA with Python’s scikit-learn and statistical tables with R’s gtsummary, linked by reticulate.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nGlobal Tuberculosis Trends, 2000–2024\n\n\n\nPublic health\n\nExploratory analysis\n\nMachine learning\n\nPython\n\n\n\nExploratory analysis of global tuberculosis indicators from 2000 to 2024: South Africa’s trends, drivers of TB burden, and a forecast against the End TB 2030 targets.\n\n\n\n2026\n\n\n\n\n\n\n\n\n\n\n\n\n\nA Nextflow Pipeline for Whole-Genome Variant Calling\n\n\n\nBioinformatics\n\nData engineering\n\nNextflow\n\n\n\nA modular Nextflow DSL2 pipeline that takes paired-end whole-genome sequencing reads to joint-called, filtered variants with BWA-MEM, SAMtools and GATK, built to run on a…\n\n\n\n2024\n\n\n\n\n\n\nNo matching items"
   },
   {
     "objectID": "contact.html",
@@ -1412,5 +1412,82 @@
     "title": "Aligning every FASTQ file in a folder with a loop",
     "section": "References",
     "text": "References\n\n\nCole, S.T., Brosch, R., Parkhill, J., Garnier, T., Churcher, C., Harris, D., Gordon, S.V., Eiglmeier, K., Gas, S., Barry, C.E. and others, 1998. Deciphering the biology of mycobacterium tuberculosis from the complete genome sequence. Nature, 393(6685), pp.537–544. https://doi.org/10.1038/31159.\n\n\nDanecek, P., Bonfield, J.K., Liddle, J., Marshall, J., Ohan, V., Pollard, M.O., Whitwham, A., Keane, T., McCarthy, S.A., Davies, R.M. and Li, H., 2021. Twelve years of SAMtools and BCFtools. GigaScience, 10(2), p.giab008. https://doi.org/10.1093/gigascience/giab008.\n\n\nDi Tommaso, P., Chatzou, M., Floden, E.W., Barja, P.P., Palumbo, E. and Notredame, C., 2017. Nextflow enables reproducible computational workflows. Nature Biotechnology, 35(4), pp.316–319. https://doi.org/10.1038/nbt.3820.\n\n\nEwels, P.A., Peltzer, A., Fillinger, S., Patel, H., Alneberg, J., Wilm, A., Garcia, M.U., Di Tommaso, P. and Nahnsen, S., 2020. The nf-core framework for community-curated bioinformatics pipelines. Nature Biotechnology, 38(3), pp.276–278. https://doi.org/10.1038/s41587-020-0439-x.\n\n\nLi, H. and Durbin, R., 2009. Fast and accurate short read alignment with Burrows-Wheeler transform. Bioinformatics, 25(14), pp.1754–1760. https://doi.org/10.1093/bioinformatics/btp324.\n\n\nOostvogels, S., Ley, S.D., Heupink, T.H., Dippenaar, A., Streicher, E.M., De Vos, E., Meehan, C.J., Dheda, K., Warren, R. and Van Rie, A., 2022. Transmission, distribution and drug resistance-conferring mutations of extensively drug-resistant tuberculosis in the Western Cape Province, South Africa. Microbial Genomics, 8(4), p.000815. https://doi.org/10.1099/mgen.0.000815."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html",
+    "href": "projects/credit-scorecard/index.html",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "",
+    "text": "NoteAt a glance\n\n\n\n\nData: 9,564 simulated loan applications (6,276 with a known outcome, 19.7% default rate), from my credit risk pipeline\nScorecard: 3 features, WoE binning, logistic regression, scaled to points (600 at 50:1 odds, 20 points to double)\nResults: test Gini 0.305, KS 0.246 on an out-of-time holdout; default rates from 34.6% in band E to 9.1% in band A\nDeployment: monthly Databricks job, MLflow-versioned scorecard, idempotent Delta writes, PSI drift monitoring, 24 months backfilled\nReporting: three SQL views and a two-page Power BI dashboard\nTools: Databricks, PySpark, Spark SQL, Delta Lake, MLflow, pandas, scikit-learn, Power BI, Git\nView the code on GitHub Download the dashboard (PDF)\nAll data in this project is simulated. No real customers or lenders are involved."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#why-i-built-this",
+    "href": "projects/credit-scorecard/index.html#why-i-built-this",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "Why I built this",
+    "text": "Why I built this\nMy first credit risk project ended where most portfolio projects end: a model with a reported AUC. But that isn’t how lenders use models. Credit teams work with scorecards, points tables where every applicant characteristic adds or removes points, because every decision has to be explainable. Then they run the scorecard on new applications every month and watch whether it still works.\nI wanted to build that whole path: choosing features a credit analyst could defend, turning a model into points, deploying it as a scheduled job, and monitoring it once it’s live."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#the-business-question",
+    "href": "projects/credit-scorecard/index.html#the-business-question",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "The business question",
+    "text": "The business question\n\nWhich applicants should we approve, at what risk, and how do we know when the scorecard stops working?\n\nA scorecard answers the first part by sorting applicants into risk bands. Monitoring answers the second: has the applicant mix shifted (PSI), and do actual default rates still match what the scorecard expected?"
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#choosing-the-features",
+    "href": "projects/credit-scorecard/index.html#choosing-the-features",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "Choosing the features",
+    "text": "Choosing the features\nI split the 6,276 matured loans by application date: the oldest 80% (5,020) to build, the newest 20% (1,256) to test. Testing on later loans mimics how a scorecard is actually used.\nEach of 14 candidate features was binned, and each bin given a weight of evidence (WoE): how much safer or riskier that group is than average. Summing across bins gives the feature’s information value (IV), a measure of how well it separates good loans from bad.\ntable[\"woe\"] = np.log(dist_good / dist_bad)\ntable[\"iv\"] = (\n    (dist_good - dist_bad) * table[\"woe\"]\n)\nThe IV ranking was only the starting point. The judgement calls mattered more:\n\n\n\n\n\n\n\n\n\nFeature\nIV\nDecision\nWhy\n\n\n\n\nBureau score\n0.299\nKeep\nStrongest genuine predictor\n\n\nEmployer type\n0.036\nKeep\nMerged Pensioner into Informal (under 5% of loans)\n\n\nDebt-to-income\n0.026\nKeep\nMerged two bins to remove a zigzag\n\n\nInterest rate\n0.321\nDrop\nPriced from bureau score (r = −0.9998): circular\n\n\nNo-bureau-hit flag\n≈ 0\nDrop\nIdentical to the bureau score’s Missing bin\n\n\nProvince\n0.013\nDrop\nWeak, tiny categories, geographic proxy\n\n\nIncome, loan-to-income\n≈ 0.012\nTested, dropped\n+0.003 Gini, and income took a wrong-way sign\n\n\nSix others\n&lt; 0.01\nDrop\nNot predictive\n\n\n\n\n\n\n\n\n\nTipThe most important exclusion\n\n\n\nInterest rate had the highest IV of any feature. But its correlation with bureau score was −0.9998: the lender sets the rate from the applicant’s risk. Using it would count bureau score twice, and would make the scorecard circular, since the scorecard is what should set the rate in the first place.\n\n\nI also found that 1,625 loans (32%) have no income data, which leaves debt-to-income and loan-to-income missing too. Missing values get their own bin, so the scorecard handles them explicitly instead of guessing."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#from-model-to-points",
+    "href": "projects/credit-scorecard/index.html#from-model-to-points",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "From model to points",
+    "text": "From model to points\nI fitted a logistic regression on the WoE values of the three kept features, then scaled it to points using the standard convention: 600 points means odds of 50 good loans to 1 bad, and every 20 points doubles those odds (PDO).\n\\[\n\\text{Factor} = \\frac{20}{\\ln 2} \\approx 28.85\n\\qquad\n\\text{Offset} = 600 - \\text{Factor} \\times \\ln 50 \\approx 487.1\n\\]\n\n\n\n\n\n\n\n\nFeature\nPoints range\nReading\n\n\n\n\nBureau score\n155 (lowest bin) to 202 (highest)\nThe main driver\n\n\nDebt-to-income\n180 (low debt) to 167 (high debt)\nHigher debt, fewer points\n\n\nEmployer type\n170 (self-employed) to 180 (permanent, government)\nStable employment scores higher\n\n\n\nA missing bureau score gets 176 points, a neutral value: in this data, applicants without a credit file default at the average rate."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#results",
+    "href": "projects/credit-scorecard/index.html#results",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "Results",
+    "text": "Results\nOn the 1,256 test loans the scorecard reached a Gini of 0.305 and a KS of 0.246. My earlier logistic regression scored a Gini of 0.336, but it used the circular interest rate. Three honest, explainable features came within 0.03.\nThe real test is whether the score ranks risk. I set fixed band cut-offs from the training scores (513, 526, 536 and 547), so a band means the same thing every month:\n\n\n\nBand\nScore\nDefault rate (training)\n\n\n\n\nE\nbelow 513\n34.6%\n\n\nD\n513–526\n22.9%\n\n\nC\n526–536\n16.7%\n\n\nB\n536–547\n13.5%\n\n\nA\nabove 547\n9.1%\n\n\n\nAcross all scored loans, approving bands A to C would accept 57% of applicants, with default rates of 17% or lower in each band. That trade-off between approval volume and losses is the conversation a scorecard is built to support."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#deployment",
+    "href": "projects/credit-scorecard/index.html#deployment",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "Deployment",
+    "text": "Deployment\nThe scorecard runs as a scheduled monthly Databricks job. Each run:\n\nPicks the latest month of applications (or a month passed in as a parameter).\nLoads a specific scorecard version by its MLflow run ID.\nScores every application, including those whose outcome isn’t known yet.\nWrites scores to Delta, replacing only that month’s rows, so a rerun never duplicates data.\nCalculates PSI and logs it to a monitoring table.\n\nwriter.mode(\"overwrite\").option(\n    \"replaceWhere\",\n    f\"score_month = '{score_month}'\",\n)\nTraining and scoring share one tested Python module (src/scorecard.py), so the two can’t drift apart. I checked that it reproduced every test score exactly. I then backfilled 24 months, scoring all 9,564 applications."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#monitoring",
+    "href": "projects/credit-scorecard/index.html#monitoring",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "Monitoring",
+    "text": "Monitoring\nPopulation stability. PSI compares each month’s band mix against training. Below 0.1 is stable; above 0.25 needs investigating. Every month was stable except the first, at 0.119. That month had only 46 applications, and with so few loans a handful in one band swings the shares. In production I’d set a minimum volume before raising alerts.\nCalibration. Actual default rates matched expected rates in every band, within about one percentage point. Most matured loans are training loans, though, so this partly checks the model against itself; the out-of-time Gini is the stronger evidence.\nSegments. A SQL view ranks channel × employer-type segments (minimum 100 loans) by default rate. One stood out: influencer-channel applicants in government jobs scored well (average 538) but defaulted at 24%. Other influencer segments were among the safest, so I logged it for monitoring rather than acting on 121 loans. The view also revealed 101 loans with no recorded channel."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#dashboard",
+    "href": "projects/credit-scorecard/index.html#dashboard",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "Dashboard",
+    "text": "Dashboard\n\nExecutive page: volumes, actual against expected default rate by band, and the monthly trend.\n\nMonitoring page: PSI with watch and investigate thresholds, and segment risk ranking.\nThe views behind it are plain SQL, using CTEs and window functions for running totals, rolling averages and ranking. They’re in the sql/ folder of the repository."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#what-i-learned",
+    "href": "projects/credit-scorecard/index.html#what-i-learned",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "What I learned",
+    "text": "What I learned\n\nFeature selection is mostly judgement. The highest-IV feature was the one I had to remove.\nRecent default rates mislead. Loans from the last few months haven’t had time to show their outcome, so their default rates aren’t reliable yet.\nA metric needs enough data. PSI flagged the smallest month, not a real shift.\nCheck your own findings. The segment that looked like a channel problem didn’t hold up across other segments.\nDeployment is about repeatability: versioned models, shared code and writes that are safe to rerun."
+  },
+  {
+    "objectID": "projects/credit-scorecard/index.html#next-steps",
+    "href": "projects/credit-scorecard/index.html#next-steps",
+    "title": "Credit Risk Scorecard: Deployed and Monitored",
+    "section": "Next steps",
+    "text": "Next steps\n\nValidate calibration only on loans the model never saw.\nAdd reject inference: the model only learns from approved loans.\nAlert automatically when PSI crosses 0.1 with enough volume.\nLabel missing channels as “Unknown” in the reporting views."
   }
 ]

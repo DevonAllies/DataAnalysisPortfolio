@@ -1,0 +1,247 @@
+---
+title: "Credit Risk Scorecard: Deployed and Monitored"
+subtitle: >-
+  A points-based application scorecard on Databricks, scored
+  monthly and monitored for drift
+description: >-
+  WoE/IV scorecard built on a simulated South African lender,
+  deployed as a scheduled Databricks job with MLflow versioning,
+  PSI monitoring, SQL reporting views and a Power BI dashboard.
+categories:
+  - Finance
+  - Credit risk
+  - Machine learning
+  - Databricks
+  - SQL
+  - Power BI
+author: Devon-Lee Allies
+date: 2026-12-01
+image: images/scorecard_executive.png
+---
+
+::: {.callout-note}
+## At a glance
+
+- **Data:** 9,564 simulated loan applications (6,276 with a
+  known outcome, 19.7% default rate), from my
+  [credit risk pipeline](../credit-risk-pipeline/index.qmd)
+- **Scorecard:** 3 features, WoE binning, logistic regression,
+  scaled to points (600 at 50:1 odds, 20 points to double)
+- **Results:** test Gini 0.305, KS 0.246 on an out-of-time
+  holdout; default rates from 34.6% in band E to 9.1% in band A
+- **Deployment:** monthly Databricks job, MLflow-versioned
+  scorecard, idempotent Delta writes, PSI drift monitoring,
+  24 months backfilled
+- **Reporting:** three SQL views and a two-page Power BI
+  dashboard
+- **Tools:** Databricks, PySpark, Spark SQL, Delta Lake,
+  MLflow, pandas, scikit-learn, Power BI, Git
+:::
+
+[View the code on GitHub](https://github.com/DevonAllies/credit-pipeline-databricks){.btn .btn-primary}
+[Download the dashboard (PDF)](scorecard_dashboard.pdf){.btn .btn-outline-primary}
+
+*All data in this project is simulated. No real customers or
+lenders are involved.*
+
+## Why I built this
+
+My first credit risk project ended where most portfolio projects
+end: a model with a reported AUC. But that isn't how lenders use
+models. Credit teams work with **scorecards**, points tables where
+every applicant characteristic adds or removes points, because
+every decision has to be explainable. Then they run the scorecard
+on new applications every month and watch whether it still works.
+
+I wanted to build that whole path: choosing features a credit
+analyst could defend, turning a model into points, deploying it
+as a scheduled job, and monitoring it once it's live.
+
+## The business question
+
+> Which applicants should we approve, at what risk, and how do we
+> know when the scorecard stops working?
+
+A scorecard answers the first part by sorting applicants into
+risk bands. Monitoring answers the second: has the applicant mix
+shifted (PSI), and do actual default rates still match what the
+scorecard expected?
+
+## Choosing the features
+
+I split the 6,276 matured loans by application date: the oldest
+80% (5,020) to build, the newest 20% (1,256) to test. Testing on
+later loans mimics how a scorecard is actually used.
+
+Each of 14 candidate features was binned, and each bin given a
+**weight of evidence** (WoE): how much safer or riskier that group
+is than average. Summing across bins gives the feature's
+**information value** (IV), a measure of how well it separates
+good loans from bad.
+
+```python
+table["woe"] = np.log(dist_good / dist_bad)
+table["iv"] = (
+    (dist_good - dist_bad) * table["woe"]
+)
+```
+
+The IV ranking was only the starting point. The judgement calls
+mattered more:
+
+| Feature | IV | Decision | Why |
+|---|---|---|---|
+| Bureau score | 0.299 | Keep | Strongest genuine predictor |
+| Employer type | 0.036 | Keep | Merged Pensioner into Informal (under 5% of loans) |
+| Debt-to-income | 0.026 | Keep | Merged two bins to remove a zigzag |
+| Interest rate | 0.321 | **Drop** | Priced from bureau score (r = −0.9998): circular |
+| No-bureau-hit flag | ≈ 0 | Drop | Identical to the bureau score's Missing bin |
+| Province | 0.013 | Drop | Weak, tiny categories, geographic proxy |
+| Income, loan-to-income | ≈ 0.012 | Tested, dropped | +0.003 Gini, and income took a wrong-way sign |
+| Six others | < 0.01 | Drop | Not predictive |
+
+::: {.callout-tip}
+## The most important exclusion
+
+Interest rate had the highest IV of any feature. But its
+correlation with bureau score was −0.9998: the lender sets the rate
+*from* the applicant's risk. Using it would count bureau score
+twice, and would make the scorecard circular, since the scorecard
+is what should set the rate in the first place.
+:::
+
+I also found that **1,625 loans (32%) have no income data**, which
+leaves debt-to-income and loan-to-income missing too. Missing
+values get their own bin, so the scorecard handles them
+explicitly instead of guessing.
+
+## From model to points
+
+I fitted a logistic regression on the WoE values of the three
+kept features, then scaled it to points using the standard
+convention: **600 points means odds of 50 good loans to 1 bad**,
+and every **20 points doubles those odds** (PDO).
+
+$$
+\text{Factor} = \frac{20}{\ln 2} \approx 28.85
+\qquad
+\text{Offset} = 600 - \text{Factor} \times \ln 50 \approx 487.1
+$$
+
+| Feature | Points range | Reading |
+|---|---|---|
+| Bureau score | 155 (lowest bin) to 202 (highest) | The main driver |
+| Debt-to-income | 180 (low debt) to 167 (high debt) | Higher debt, fewer points |
+| Employer type | 170 (self-employed) to 180 (permanent, government) | Stable employment scores higher |
+
+A missing bureau score gets 176 points, a neutral value: in this
+data, applicants without a credit file default at the average
+rate.
+
+## Results
+
+On the 1,256 test loans the scorecard reached a **Gini of 0.305
+and a KS of 0.246**. My earlier logistic regression scored a Gini
+of 0.336, but it used the circular interest rate. Three honest,
+explainable features came within 0.03.
+
+The real test is whether the score ranks risk. I set fixed band
+cut-offs from the training scores (513, 526, 536 and 547), so a
+band means the same thing every month:
+
+| Band | Score | Default rate (training) |
+|---|---|---|
+| E | below 513 | 34.6% |
+| D | 513–526 | 22.9% |
+| C | 526–536 | 16.7% |
+| B | 536–547 | 13.5% |
+| A | above 547 | 9.1% |
+
+Across all scored loans, approving bands A to C would accept 57%
+of applicants, with default rates of 17% or lower in each band.
+That trade-off between approval volume and losses is the
+conversation a scorecard is built to support.
+
+## Deployment
+
+The scorecard runs as a **scheduled monthly Databricks job**.
+Each run:
+
+1. Picks the latest month of applications (or a month passed in
+   as a parameter).
+2. Loads a specific scorecard version by its **MLflow run ID**.
+3. Scores every application, including those whose outcome isn't
+   known yet.
+4. Writes scores to Delta, **replacing only that month's rows**,
+   so a rerun never duplicates data.
+5. Calculates PSI and logs it to a monitoring table.
+
+```python
+writer.mode("overwrite").option(
+    "replaceWhere",
+    f"score_month = '{score_month}'",
+)
+```
+
+Training and scoring share one tested Python module
+(`src/scorecard.py`), so the two can't drift apart. I checked that
+it reproduced every test score exactly. I then backfilled 24
+months, scoring all 9,564 applications.
+
+## Monitoring
+
+**Population stability.** PSI compares each month's band mix
+against training. Below 0.1 is stable; above 0.25 needs
+investigating. Every month was stable except the first, at 0.119.
+That month had only 46 applications, and with so few loans a
+handful in one band swings the shares. In production I'd set a
+minimum volume before raising alerts.
+
+**Calibration.** Actual default rates matched expected rates in
+every band, within about one percentage point. Most matured loans
+are training loans, though, so this partly checks the model
+against itself; the out-of-time Gini is the stronger evidence.
+
+**Segments.** A SQL view ranks channel × employer-type segments
+(minimum 100 loans) by default rate. One stood out: influencer-channel
+ applicants in government jobs scored well (average 538)
+but defaulted at 24%. Other influencer segments were among the
+safest, so I logged it for monitoring rather than acting on 121
+loans. The view also revealed 101 loans with no recorded channel.
+
+## Dashboard
+
+![](images/scorecard_executive.png)
+
+*Executive page: volumes, actual against expected default rate by
+band, and the monthly trend.*
+
+![](images/scorecard_monitoring.png)
+
+*Monitoring page: PSI with watch and investigate thresholds, and
+segment risk ranking.*
+
+The views behind it are plain SQL, using CTEs and window functions
+for running totals, rolling averages and ranking. They're in the
+`sql/` folder of the repository.
+
+## What I learned
+
+- **Feature selection is mostly judgement.** The highest-IV
+  feature was the one I had to remove.
+- **Recent default rates mislead.** Loans from the last few months
+  haven't had time to show their outcome, so their default rates
+  aren't reliable yet.
+- **A metric needs enough data.** PSI flagged the smallest month,
+  not a real shift.
+- **Check your own findings.** The segment that looked like a
+  channel problem didn't hold up across other segments.
+- **Deployment is about repeatability:** versioned models, shared
+  code and writes that are safe to rerun.
+
+## Next steps
+
+- Validate calibration only on loans the model never saw.
+- Add reject inference: the model only learns from approved loans.
+- Alert automatically when PSI crosses 0.1 with enough volume.
+- Label missing channels as "Unknown" in the reporting views.

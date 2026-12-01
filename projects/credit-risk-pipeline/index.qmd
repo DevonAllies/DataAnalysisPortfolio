@@ -163,3 +163,4 @@ The dashboard is built in Databricks AI/BI on the gold tables and gives a credit
 - Improve the features, compare a binned (weight-of-evidence) scorecard, and tune hyperparameters
 - Check calibration, so predicted default probabilities match observed default rates
 - Schedule the pipeline as a Databricks job, with monitoring for data drift and model performance
+- Follow-up: the [credit risk scorecard](../credit-scorecard/index.qmd) builds the weight-of-evidence scorecard, deploys it as a monthly Databricks job and monitors it for drift
