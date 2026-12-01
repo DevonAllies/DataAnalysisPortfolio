@@ -14,6 +14,7 @@ listing:
   filter-ui: true       # search box above the cards
   sort-ui: false
   image-height: 180px
+  max-description-length: 400   # show the whole description; the default cuts it at 175 characters
 ---
 
 Analyses, pipelines and models across genomics, clinical research, public health and finance. Filter by topic or tool with the Categories list or the tags on each card, or search above the cards.

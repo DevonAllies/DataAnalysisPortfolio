@@ -19,11 +19,11 @@ listing:
   id: recent-projects
   contents:
     - projects/wgs-variant-calling-pipeline/index.qmd
-    - projects/chrx-rnaseq/index.qmd
-    - projects/bal-databricks-pipeline/index.qmd
     - projects/credit-scorecard/index.qmd
+    - projects/za-influenza-forecasting/index.qmd
   type: grid
-  grid-columns: 2
+  grid-columns: 3
+  max-description-length: 400   # show the whole description; the default cuts it at 175 characters
   sort: false
   fields: [image, title, description, categories]
   image-height: 180px
