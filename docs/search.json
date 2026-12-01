@@ -613,7 +613,7 @@
     "href": "projects/r-python-workflow/index.html",
     "title": "Using R and Python Together in Data Science",
     "section": "",
-    "text": "TipLooking back (November 2026)\n\n\n\nI wrote this in February 2026, early in learning to combine R and Python. Looking back, I scaled the data before splitting it into training and test sets, which lets information from the test set leak into training; scaling inside a scikit-learn Pipeline avoids that. With only 64 samples, a single 70/30 split also gives an unstable accuracy estimate, so cross-validation would be more reliable. And with over 22,000 genes, comparisons between groups need correcting for multiple testing. My second tutorial covers passing data between R and Python more carefully."
+    "text": "TipLooking back (November 2026)\n\n\n\nI wrote this in February 2026, early in learning to combine R and Python. Looking back, I scaled the data before splitting it into training and test sets, which lets information from the test set leak into training; scaling inside a scikit-learn Pipeline avoids that. With only 64 samples, a single 70/30 split also gives an unstable accuracy estimate, so cross-validation would be more reliable. And with over 22,000 genes, comparisons between groups need correcting for multiple testing. My second tutorial covers passing data between R and Python more carefully. My influenza forecasting project shows how I combine the two now: R for importing, cleaning and plotting, Python for the models, and a test on later data the models never saw."
   },
   {
     "objectID": "projects/r-python-workflow/index.html#introduction",
