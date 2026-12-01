@@ -3,6 +3,7 @@
     "listing": "/projects.html",
     "items": [
       "/projects/credit-scorecard/index.html",
+      "/projects/za-influenza-forecasting/index.html",
       "/projects/credit-risk-pipeline/index.html",
       "/projects/bal-databricks-pipeline/index.html",
       "/projects/tb-bal-cytokines/index.html",

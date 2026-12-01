@@ -1,0 +1,443 @@
+---
+title: "Forecasting Influenza in South Africa"
+subtitle: "One to four weeks ahead from WHO FluNet surveillance data, tested on two unseen seasons"
+author: "Devon-Lee Allies"
+date: 2026-12-01
+description: "Forecasting South Africa's weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons."
+categories: [Public health, Forecasting, Time series, R, Python]
+image: images/thumbnail.jpg
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+engine: knitr
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    code-fold: true
+    code-summary: "Show the code"
+    code-copy: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: r-setup
+#| include: false
+library(reticulate)   # runs the Python chunks and passes data between R and Python
+library(readr)
+library(dplyr)
+library(tidyr)
+library(lubridate)
+library(ggplot2)
+library(knitr)
+
+TEAL <- "#0F4C5C"; ORANGE <- "#E36414"; GREY <- "#9AA5AD"
+theme_set(theme_minimal(base_size = 11) +
+            theme(panel.grid.minor = element_blank(), legend.position = "bottom",
+                  plot.background = element_rect(fill = "white", colour = NA)))
+pct <- function(x) sprintf("%.1f%%", x)
+day_month_year <- function(d) paste(mday(d), format(d, "%B %Y"))
+```
+
+```{r}
+#| label: import
+#| include: false
+# Import: South Africa's FluNet rows, downloaded from WHO's FluMart API the first
+# time and read from the saved copy after that
+flunet_url <- paste0("https://xmart-api-public.who.int/FLUMART/VIW_FNT",
+                     "?$format=csv&$filter=COUNTRY_CODE%20eq%20'ZAF'")
+flunet_file <- "data/flunet_zaf.csv"
+if (!file.exists(flunet_file)) {
+  dir.create("data", showWarnings = FALSE)
+  download.file(flunet_url, flunet_file, mode = "wb")
+}
+LAST_WEEK <- as.Date("2026-11-16")   # the last week analysed here; later weeks are ignored
+
+za_all <- read_csv(flunet_file, guess_max = 5000, show_col_types = FALSE) |>
+  mutate(week = as.Date(ISO_WEEKSTARTDATE)) |>
+  filter(week <= LAST_WEEK)
+first_year_all <- year(min(za_all$week))
+```
+
+```{r}
+#| label: clean
+#| include: false
+# Clean: from 2010; rebuild blank influenza A totals from their subtype columns;
+# one row per week; flag the COVID-19 years
+a_sub <- c("AH1N12009", "AH1", "AH3", "AH5", "AH7N9", "AOTHER_SUBTYPE", "ANOTSUBTYPED", "ANOTSUBTYPABLE")
+
+za <- za_all |>
+  filter(week >= as.Date("2010-01-01")) |>
+  mutate(a_sum = rowSums(across(all_of(a_sub)), na.rm = TRUE),
+         a_n   = rowSums(!is.na(across(all_of(a_sub)))),
+         inf_a = coalesce(INF_A, if_else(a_n > 0, a_sum, NA_real_)),
+         pos   = inf_a + INF_B,
+         pct   = 100 * pos / SPEC_PROCESSED_NB)
+n_blank_a <- sum(is.na(za$INF_A))
+
+series <- za |>
+  select(week, pct, pos, spec = SPEC_PROCESSED_NB, source = ORIGIN_SOURCE) |>
+  complete(week = seq(min(week), max(week), by = "week")) |>
+  arrange(week) |>
+  mutate(year   = year(week),
+         iso_wk = pmin(isoweek(week), 52),
+         covid  = year %in% c(2020, 2021))
+
+switch_week <- min(series$week[series$source %in% "SENTINEL"])
+n_missing   <- sum(is.na(series$pct))
+
+by_year <- series |>
+  group_by(year) |>
+  summarise(peak    = max(pct, na.rm = TRUE),          # the highest week
+            peak_wk = iso_wk[which.max(pct)],
+            pct_year = 100 * sum(pos, na.rm = TRUE) / sum(spec, na.rm = TRUE),   # the whole year
+            .groups = "drop")
+yr <- function(y, col = "pct_year") by_year[[col]][by_year$year == y]
+normal <- filter(by_year, !year %in% c(2020, 2021))
+peak_wk_median <- function(years) median(by_year$peak_wk[by_year$year %in% years])
+spec_wk <- function(years) median(series$spec[series$year %in% years], na.rm = TRUE)
+rng <- function(years) {
+  v <- by_year$pct_year[by_year$year %in% years]
+  sprintf("%.0f–%.0f%%", min(v), max(v))
+}
+```
+
+```{python}
+#| label: models
+#| include: false
+import warnings
+import numpy as np
+import pandas as pd
+from statsmodels.tsa.statespace.sarimax import SARIMAX
+from sklearn.ensemble import HistGradientBoostingRegressor
+warnings.filterwarnings("ignore")
+
+# The cleaned weekly series from R
+s = r.series.copy()
+s["week"] = pd.to_datetime(s["week"])
+s = s.set_index("week").asfreq("W-MON")
+y = s["pct"].astype(float)
+covid = s["covid"].astype(bool).values
+y_fit = y.where(~covid)                       # the COVID-19 years are treated as missing
+iso_wk = s["iso_wk"].astype(int)
+year = s["year"].astype(int)
+HOLD = pd.Timestamp("2025-01-06")
+train = y.index < HOLD
+targets = y.index[~train]
+H = [1, 2, 3, 4]
+
+rows = []
+def add(model, h, tgt, pred, lo=np.nan, hi=np.nan):
+    rows.append(dict(model=model, h=h, target=tgt, pred=max(pred, 0), actual=y[tgt], lo=lo, hi=hi))
+
+# Baselines. Climatology: the mean of the same ISO week in earlier (non-COVID) years
+clim = pd.DataFrame({"y": y_fit, "wk": iso_wk, "year": year})
+def climatology(tgt):
+    return clim[(clim.year < tgt.year) & (clim.wk == iso_wk[tgt])].y.mean()
+
+for h in H:
+    for tgt in targets:
+        origin = tgt - pd.Timedelta(weeks=h)
+        add("Persistence", h, tgt, y[origin])
+        add("Seasonal naive", h, tgt, y[tgt - pd.Timedelta(weeks=52)])
+        add("Climatology", h, tgt, climatology(tgt))
+
+# SARIMAX: Fourier terms for the yearly cycle plus ARIMA errors, on the square-root scale.
+# The cycle length (52 weeks or a calendar year of 52.18), the number of Fourier pairs K
+# and the ARIMA order are all chosen by AIC on the training years
+t = np.arange(len(y))
+def fourier(K, period):
+    return pd.DataFrame({f"{f}{k}": fn(2 * np.pi * k * t / period)
+                         for k in range(1, K + 1) for f, fn in (("sin", np.sin), ("cos", np.cos))},
+                        index=y.index)
+fits = [(SARIMAX(np.sqrt(y_fit[train]), exog=fourier(K, period)[train], order=order, trend="c").fit(disp=False),
+         K, order, period)
+        for period in (52.0, 365.25 / 7) for K in (2, 3, 4)
+        for order in [(1, 0, 0), (2, 0, 0), (3, 0, 0), (1, 0, 1), (2, 0, 1)]]
+best, K, order, period = min(fits, key=lambda f: f[0].aic)
+aic_by_period = {p: min(f[0].aic for f in fits if f[3] == p) for p in (52.0, 365.25 / 7)}
+aic_52, aic_5218 = aic_by_period[52.0], aic_by_period[365.25 / 7]
+# Keep the fitted parameters and run the model through every week; a dynamic prediction
+# starting at week i - h + 1 uses only the data up to the forecast origin
+full = best.apply(np.sqrt(y_fit), exog=fourier(K, period))
+for h in H:
+    for tgt in targets:
+        i = y.index.get_loc(tgt)
+        p = full.get_prediction(start=i - h + 1, end=i, dynamic=True)
+        mean, (lo, hi) = p.predicted_mean.iloc[-1], p.conf_int(alpha=0.2).iloc[-1]
+        add("SARIMAX", h, tgt, mean ** 2, max(lo, 0) ** 2, max(hi, 0) ** 2)
+
+# Gradient boosting: one direct model per horizon; each row describes a target week
+def features(h):
+    f = pd.DataFrame(index=y.index)
+    for lag in range(4):
+        f[f"lag{lag}"] = y_fit.shift(h + lag)            # the origin week and the three before it
+    f["change"] = f.lag0 - f.lag1
+    f["last_year"] = y_fit.shift(52)
+    f["wk_sin"], f["wk_cos"] = np.sin(2 * np.pi * iso_wk / 52), np.cos(2 * np.pi * iso_wk / 52)
+    f["climatology"] = [climatology(w) for w in y.index]
+    return f
+for h in H:
+    F = features(h)
+    use = train & y_fit.notna()
+    gb = HistGradientBoostingRegressor(max_iter=300, learning_rate=0.05, max_leaf_nodes=15,
+                                       min_samples_leaf=10, random_state=1).fit(F[use], y_fit[use])
+    for tgt, pred in zip(targets, gb.predict(F.loc[targets])):
+        add("Gradient boosting", h, tgt, pred)
+
+# Score: mean absolute error by model and horizon, skill against the seasonal naive
+# forecast, and how often the 80% intervals contained the observed value
+fc = pd.DataFrame(rows)
+fc["err"] = (fc.pred - fc.actual).abs()
+fc["in_season"] = fc.target.dt.isocalendar().week.between(14, 40).values
+mae = fc.groupby(["model", "h"], as_index=False).err.mean()
+mae_season = fc[fc.in_season].groupby(["model", "h"], as_index=False).err.mean()
+sx = fc[fc.model == "SARIMAX"]
+coverage = sx.assign(hit=(sx.actual >= sx.lo) & (sx.actual <= sx.hi)).groupby("h", as_index=False).hit.mean()
+fc["target"] = fc.target.dt.strftime("%Y-%m-%d")        # plain dates for R
+n_targets, sarimax_K, sarimax_order, sarimax_period = len(targets), K, str(order), round(period, 2)
+```
+
+```{r}
+#| label: results
+#| include: false
+fc  <- py$fc |> mutate(target = as.Date(target))
+mae <- py$mae
+m   <- function(model, h, d = mae) d$err[d$model == model & d$h == h]
+skill1 <- 1 - m("SARIMAX", 1) / m("Seasonal naive", 1)
+cov <- py$coverage$hit
+order_models <- c("SARIMAX", "Persistence", "Gradient boosting", "Seasonal naive", "Climatology")
+```
+
+::: {.callout-note}
+## At a glance
+
+- **Question:** how well can South Africa's weekly influenza test positivity be forecast one to four weeks ahead?
+- **Data:** WHO FluNet laboratory surveillance [@who_flunet], downloaded by the code, so the analysis can be [reproduced](#data-and-reproducing-this-analysis): `r format(sum(!is.na(series$pct)), big.mark = ",")` weeks from `r format(min(series$week), "%B %Y")` to `r format(max(series$week), "%B %Y")`
+- **Test:** every week of the 2025 and 2026 seasons (`r py$n_targets` weeks), forecast from the data available at the time; the models were fitted only on earlier years
+- **Result:** SARIMAX (seasonal Fourier terms with ARIMA errors) was the most accurate model at every horizon, `r sprintf("%.0f%%", 100 * skill1)` more accurate than a same-week-last-year forecast one week ahead, with well-calibrated 80% intervals
+- **Tools:** R (readr, dplyr, tidyr, ggplot2) for import, cleaning and figures; Python (pandas, statsmodels, scikit-learn) for the models; Quarto
+:::
+
+## Why I built this
+
+Influenza surveillance reports what has already happened: how many specimens tested positive last week. Planning needs the next few weeks: when to expect the peak, how high it will be, and when it's over. Forecasting turns the surveillance series into that.
+
+I also wanted a project that shows a different side of working with public health data. The model is the small part. Most of the work is understanding how the series was collected, finding where it changes, and testing forecasts fairly, the way they would have been used at the time.
+
+## The data
+
+FluNet is the World Health Organization's global database of influenza laboratory surveillance [@who_flunet]. Each row is one country, one week and one type of surveillance site, with the number of specimens tested and the number positive for each influenza type and subtype. The download covers 192 countries; this project uses South Africa only. The field definitions come from the dictionary that WHO publishes with the data (`VIW_FLU_METADATA.csv`).
+
+The value to forecast is the **percentage of specimens that tested positive for influenza** each week. Raw counts of positives would mix two things: how much flu there is, and how many specimens were tested. Testing volumes change from year to year, so the percentage is the fairer measure.
+
+The data is imported and cleaned in R:
+
+```{r}
+#| label: import-code
+#| ref.label: [import, clean]
+#| eval: false
+#| echo: true
+```
+
+```{r}
+#| label: fig-series
+#| fig-cap: "Weekly influenza test positivity in South Africa. Grey: the COVID-19 years, left out of model fitting. The dashed line marks the change of surveillance source; the orange area at the right is the test period."
+#| fig-width: 9
+#| fig-height: 3.3
+ggplot(series, aes(week, pct)) +
+  annotate("rect", xmin = as.Date("2020-01-01"), xmax = as.Date("2021-12-31"), ymin = -Inf, ymax = Inf,
+           fill = GREY, alpha = 0.3) +
+  annotate("rect", xmin = as.Date("2025-01-06"), xmax = max(series$week), ymin = -Inf, ymax = Inf,
+           fill = ORANGE, alpha = 0.12) +
+  geom_line(colour = TEAL, linewidth = 0.4, na.rm = TRUE) +
+  geom_vline(xintercept = switch_week, linetype = "dashed", linewidth = 0.4) +
+  annotate("text", x = as.Date("2020-02-15"), y = 54, label = "COVID-19\nyears", hjust = 0, vjust = 1, size = 3) +
+  annotate("text", x = switch_week + 40, y = 54, label = "sentinel sites\nfrom 2022", hjust = 0, vjust = 1, size = 3) +
+  annotate("text", x = as.Date("2025-02-01"), y = 54, label = "test", hjust = 0, vjust = 1, size = 3, colour = ORANGE) +
+  scale_x_date(date_breaks = "2 years", date_labels = "%Y") +
+  labs(x = NULL, y = "% of specimens positive")
+```
+
+### Four things to deal with first
+
+**1. A change of source in 2022.** Up to `r day_month_year(switch_week - 7)`, South Africa's rows are labelled as coming from an undefined surveillance type. From `r day_month_year(switch_week)`, they come from sentinel sites, and only these rows carry WHO's flag marking the country's preferred source for positivity analysis. The two never overlap, so there is one value per week. The change isn't invisible: in 2022 and 2023 the new sites tested more specimens each week (a median of `r round(spec_wk(2022:2023))` a week, against `r round(spec_wk(2015:2019))` in 2015–2019), and yearly positivity since the change (`r rng(2022:2026)`) has run a little lower than before it (`r rng(2010:2019)`). But the two ranges overlap, the seasonal shape is the same, and the year-to-year variation is larger than the shift, so I joined them into one series. A model that weights recent weeks most, as these do, adjusts to a modest change in level; it's still a reason to read the results with the change in mind.
+
+**2. The COVID-19 years don't follow the pattern.** Positivity across the whole year was `r pct(yr(2020))` in 2020 and `r pct(yr(2021))` in 2021, against `r sprintf("%.0f–%.0f%%", min(normal$pct_year), max(normal$pct_year))` in the other years since 2010, and the 2021 peak came in week `r yr(2021, "peak_wk")`, not mid-year. A model trained on those weeks would learn a seasonal pattern that only applied then. I treated 2020 and 2021 as missing: the SARIMAX model handles missing weeks directly, and the other models simply leave them out.
+
+**3. Blank values that are really zeros.** In `r n_blank_a` weeks the total for influenza A is blank. In each of them, every influenza A subtype column is 0 and the specimens add up to the influenza B positives plus the negatives, so the true value is 0. Treating blanks as zeros everywhere would be risky, so the cleaning step rebuilds the total from its subtype columns instead.
+
+**4. Where to start.** South Africa's series goes back to `r first_year_all`, but the early years are patchy: some weeks report more positives than specimens, and others have no specimen counts at all. From 2010 there is a value for almost every week (the `r n_missing` gaps are all over the December holidays, outside the flu season), so the series starts there.
+
+## How the forecasts were tested
+
+The aim is a fair test: each forecast may use only the data that would have existed when it was made.
+
+- **Training:** 2010 to 2024, without the COVID-19 years. Every model's settings were chosen and fitted on these years only.
+- **Testing:** every week from January 2025 to the latest week in the data, `r py$n_targets` weeks covering two seasons. For each test week, forecasts were made **1, 2, 3 and 4 weeks earlier**, using only the data up to that point.
+- **Measure:** the mean absolute error (MAE), the average gap between the forecast and what happened, in percentage points.
+
+### The models
+
+A forecasting model is only useful if it beats simple rules, so three baselines come first [@hyndman2021]:
+
+| Model | Forecast |
+|---|---|
+| **Persistence** | The latest observed week carries on unchanged |
+| **Seasonal naive** | The same week last year |
+| **Climatology** | The average of the same week in all earlier years |
+| **SARIMAX** | A smooth yearly pattern (Fourier terms) plus ARIMA errors for the week-to-week momentum, fitted with statsmodels [@seabold2010] |
+| **Gradient boosting** | A separate model for each horizon, learning from the last four weeks, the change between them, last year's value and the time of year, with scikit-learn [@pedregosa2011] |
+
+: The five forecasting approaches {#tbl-models}
+
+The yearly pattern comes from Fourier terms: pairs of sine and cosine waves that repeat over a set number of weeks [@hyndman2021]. Which number? The obvious answer is 52, but a year is 365.25 days, or 365.25 ÷ 7 = **52.18 weeks**. A 52-week cycle is 364 days long, so it slips about 1.25 days a year against the calendar: over the 17 years from 2010, about three weeks. If flu followed the calendar exactly, a 52-week cycle would place each season's peak a little earlier every year, and 52.18 would be the right length. Seasonal ARIMA can't use 52.18 (it needs a whole number of weeks per cycle), which is one reason to use Fourier terms, which can.
+
+So I tried both and let the training data decide, by AIC, like the model's other settings. The **`r py$sarimax_period`-week** cycle fitted better (AIC `r sprintf("%.0f", py$aic_52)` for 52 weeks against `r sprintf("%.0f", py$aic_5218)` for 52.18). The reason is in the data: South African seasons have peaked earlier recently, in week `r peak_wk_median(2022:2026)` on median since 2022, against week `r peak_wk_median(2010:2019)` in 2010–2019. A 52-week cycle drifts earlier by itself, and here that drift happens to follow the real shift. That's a convenient match rather than a rule: if the timing settles, the drift will start to work against the model, so it should be refitted as new seasons arrive.
+
+The model works on the square root of the percentage, which keeps forecasts above zero and steadies the week-to-week variation, and the number of Fourier pairs and the ARIMA order were chosen by AIC on the training years too. 
+The models and their scoring run in Python, on the series cleaned in R:
+
+```{python}
+#| label: models-code
+#| ref.label: models
+#| eval: false
+#| echo: true
+```
+
+## Results
+
+```{r}
+#| label: tbl-mae
+#| tbl-cap: "Mean absolute error in percentage points over the test weeks, by forecast horizon. Lower is better; the best model at each horizon is in bold."
+mae |>
+  group_by(h) |>
+  mutate(cell = if_else(err == min(err), sprintf("**%.2f**", err), sprintf("%.2f", err))) |>
+  ungroup() |>
+  mutate(h = paste(h, if_else(h == 1, "week ahead", "weeks ahead")),
+         model = factor(model, levels = order_models)) |>
+  select(model, h, cell) |>
+  pivot_wider(names_from = h, values_from = cell) |>
+  arrange(model) |>
+  rename(Model = model) |>
+  kable(align = "lrrrr")
+```
+
+**SARIMAX was the most accurate model at every horizon**: on average `r sprintf("%.1f", m("SARIMAX", 1))` percentage points out one week ahead, rising to `r sprintf("%.1f", m("SARIMAX", 4))` four weeks ahead. The selected model used a `r py$sarimax_period`-week cycle with `r py$sarimax_K` Fourier pairs, and ARIMA order `r py$sarimax_order`.
+
+The baselines tell most of the story:
+
+- **Persistence is hard to beat.** Simply carrying the latest week forward was only a little worse (`r sprintf("%.1f", m("Persistence", 1))` one week ahead, `r sprintf("%.1f", m("Persistence", 4))` four weeks ahead). Positivity changes gradually from week to week, so the latest value holds most of the information for the next few weeks. SARIMAX's advantage comes from adding the seasonal shape: it knows a rise in May usually continues.
+- **Last year is a poor guide.** Same week last year (`r sprintf("%.1f", m("Seasonal naive", 1))`) and the long-run average for the week (`r sprintf("%.1f", m("Climatology", 1))`) were the least accurate. South African seasons vary too much in size and timing: 2024 peaked at `r pct(yr(2024, "peak"))`, 2025 at `r pct(yr(2025, "peak"))` and 2026 at `r pct(yr(2026, "peak"))`.
+- **Gradient boosting didn't earn its complexity.** It came close to persistence one week ahead (`r sprintf("%.1f", m("Gradient boosting", 1))`) but fell behind at longer horizons (`r sprintf("%.1f", m("Gradient boosting", 4))` at four weeks). With `r nrow(filter(normal, year < 2025))` usable training seasons it has few examples of each part of the season to learn from, and tree models can't extrapolate beyond the values they were trained on.
+
+```{r}
+#| label: fig-mae
+#| fig-cap: "Forecast error by horizon. The two seasonal baselines don't change with the horizon, because they don't use recent weeks."
+#| fig-width: 6.5
+#| fig-height: 3.6
+ggplot(mutate(mae, model = factor(model, levels = order_models)),
+       aes(h, err, colour = model, linetype = model, shape = model)) +
+  geom_line(linewidth = 0.7) + geom_point(size = 2) +
+  scale_colour_manual(values = c(TEAL, "black", ORANGE, GREY, GREY)) +
+  scale_linetype_manual(values = c("solid", "dashed", "solid", "dotted", "dotdash")) +
+  scale_y_continuous(limits = c(0, NA)) +
+  labs(x = "Weeks ahead", y = "MAE (percentage points)", colour = NULL, linetype = NULL, shape = NULL) +
+  guides(colour = guide_legend(nrow = 2))
+```
+
+### The two test seasons
+
+```{r}
+#| label: fig-forecasts
+#| fig-cap: "SARIMAX forecasts for the test weeks against what was observed, made one week ahead (top) and four weeks ahead (bottom). The band is the 80% prediction interval."
+#| fig-width: 9
+#| fig-height: 5.2
+fc |>
+  filter(model == "SARIMAX", h %in% c(1, 4)) |>
+  mutate(panel = if_else(h == 1, "1 week ahead", "4 weeks ahead")) |>
+  ggplot(aes(target)) +
+  geom_ribbon(aes(ymin = lo, ymax = hi), fill = TEAL, alpha = 0.18) +
+  geom_line(aes(y = pred, colour = "forecast"), linewidth = 0.7) +
+  geom_point(aes(y = actual, colour = "observed"), size = 0.9) +
+  facet_wrap(~panel, ncol = 1) +
+  scale_colour_manual(values = c(forecast = TEAL, observed = "black")) +
+  scale_x_date(date_labels = "%b %Y") +
+  labs(x = NULL, y = "% positive", colour = NULL)
+```
+
+One week ahead, the forecasts track the observed values closely through both seasons. Four weeks ahead, they lag: the forecast catches the rise and the fall later than they happen, and its interval widens to match. That's the limit of a model that learns from the recent past: a turn in the season shows in the forecasts only after it starts to show in the data.
+
+The intervals are useful as well as the central forecast. An 80% interval should contain the observed value 80% of the time, and across the four horizons it did so `r sprintf("%.0f%%", 100 * min(cov))` to `r sprintf("%.0f%%", 100 * max(cov))` of the time, so the stated uncertainty can be taken at face value. Errors are larger during the season itself (ISO weeks 14 to 40), where SARIMAX averaged `r sprintf("%.1f", m("SARIMAX", 1, py$mae_season))` points one week ahead and `r sprintf("%.1f", m("SARIMAX", 4, py$mae_season))` four weeks ahead, because that's when the values are high and moving.
+
+```{r}
+#| label: tbl-peaks
+#| tbl-cap: "The peak of each test season, observed and as forecast by SARIMAX. Week numbers are ISO weeks."
+observed <- series |>
+  filter(year %in% c(2025, 2026)) |>
+  group_by(Season = year) |>
+  summarise(Series = "Observed", `Peak week` = iso_wk[which.max(pct)], peak = max(pct, na.rm = TRUE))
+forecast <- fc |>
+  filter(model == "SARIMAX", h %in% c(1, 4)) |>
+  group_by(Season = year(target), h) |>
+  summarise(`Peak week` = isoweek(target[which.max(pred)]), peak = max(pred), .groups = "drop") |>
+  mutate(Series = paste("SARIMAX,", h, if_else(h == 1, "week ahead", "weeks ahead"))) |>
+  select(-h)
+bind_rows(observed, forecast) |>
+  arrange(Season, Series != "Observed", Series) |>
+  mutate(`Peak (% positive)` = sprintf("%.1f", peak)) |>
+  select(-peak) |>
+  kable(align = "llrr")
+```
+
+```{r}
+#| label: peak-text
+#| include: false
+pk <- function(season, h) {
+  d <- filter(fc, model == "SARIMAX", h == !!h, year(target) == season)
+  list(wk = isoweek(d$target[which.max(d$pred)]), height = max(d$pred))
+}
+obs_wk <- function(season) yr(season, "peak_wk")
+```
+
+The peaks tell a similar story. One week ahead, SARIMAX put the peak in week `r pk(2025, 1)$wk` for 2025 (observed: week `r obs_wk(2025)`) and week `r pk(2026, 1)$wk` for 2026 (observed: week `r obs_wk(2026)`). Four weeks ahead it overestimated the smaller 2025 season (`r pct(pk(2025, 4)$height)` against `r pct(yr(2025, "peak"))`) and placed the 2026 peak in week `r pk(2026, 4)$wk`: useful as a warning that the season is building, less so for its exact height.
+
+## How this connects to my other work
+
+**Biology.** Every value in this series starts as a specimen in a laboratory. Before moving into data, I spent years in diagnostic and research immunology labs, starting at the NHLS, so the questions here are familiar ones: how many specimens were tested, at which sites, and what changed in how they were collected. The jump in specimens per week when the sentinel sites took over in 2022 is that kind of change. It's in the data, not in the virus, and it only shows up if you look for it. My [TB projects](../tb-bal-cytokines/index.qmd) and [variant-calling pipeline](../wgs-variant-calling-pipeline/index.qmd) start from the same kind of clinical and laboratory data.
+
+**Finance.** The methods are the same ones a lender uses. My [credit risk scorecard](../credit-scorecard/index.qmd) was tested the same way: fitted on older data and scored on later months it had never seen, against simple baselines. Both projects watch for the same problem, a population that changes under the model: there it was the applicant mix, measured by the population stability index; here it's the switch to sentinel sites and the earlier seasons. And both need honest uncertainty: a risk band's expected default rate and an 80% forecast interval are only useful if they hold up when checked.
+
+## What I learned
+
+- **Understand the series before modelling it.** The source change, the COVID-19 years and the blank zeros were each a line or two of code to handle, but each would have quietly distorted the results if missed.
+- **Baselines set the bar.** A model is only worth its complexity if it beats persistence and last year's values. Here the gain over persistence was real but modest, and that's worth reporting rather than hiding.
+- **Test the way the forecast would be used.** Fitting on earlier years and forecasting every test week from the data available at the time gives an error that means something.
+- **Simpler can be better.** With `r nrow(filter(normal, year < 2025))` seasons of weekly data, a classical time-series model with a clear seasonal structure did better than gradient boosting.
+- **Use each language for what it does well.** R for importing, cleaning and plotting; Python for the models, with reticulate passing the data between them in one document.
+
+## Limitations and next steps
+
+- **One country, one measure.** Positivity reflects which patients were tested as well as how much flu was circulating. Adding RSV, which FluNet also reports for South Africa from 2016, would test whether the approach carries over to another virus.
+- **Fixed parameters.** Both models were fitted once, on data to the end of 2024. Refitting each week, or each season, might help in later years.
+- **Early-warning features.** The four-week forecasts lag the turns in the season. Data from countries whose seasons come earlier, or the subtype mix at the start of a season, might help.
+- **Recent weeks are provisional.** Surveillance data is revised as late results come in, so the last few weeks of the download may change.
+- **Season timing.** The 52-week cycle fits partly because recent seasons peaked earlier. If that changes, the model needs refitting; comparing the two cycle lengths again each season would show when.
+
+## Data and reproducing this analysis
+
+**Data:** World Health Organization, *FluNet: Global Influenza Surveillance and Response System (GISRS) virological data*, 2026, accessed 1 December 2026 [@who_flunet]. The South African data was reported to FluNet by South Africa; I'm grateful to the laboratories and surveillance sites that collect it. Used under WHO's terms for its datasets [@who_terms]; the analysis and any errors in it are my own.
+
+The data isn't stored with this project. To reproduce the analysis, render this page's `index.qmd` with Quarto: the import step downloads South Africa's rows from WHO's FluMart API the first time it runs and saves them as `data/flunet_zaf.csv`:
+
+```text
+https://xmart-api-public.who.int/FLUMART/VIW_FNT?$format=csv&$filter=COUNTRY_CODE eq 'ZAF'
+```
+
+To explore the data yourself, every country's data and the field definitions can be downloaded from the [FluNet page](https://www.who.int/tools/flunet). The analysis stops at the week starting `r day_month_year(LAST_WEEK)`, so weeks added later don't change it. WHO can revise earlier weeks as late results arrive, though, so a fresh download may differ slightly from the one used here.
+
+## References
+
+::: {#refs}
+:::

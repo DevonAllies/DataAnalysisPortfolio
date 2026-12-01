@@ -1,0 +1,1550 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Devon-Lee Allies">
+<meta name="description" content="Forecasting South Africa’s weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons.">
+
+<title>Forecasting Influenza in South Africa – Devon Allies</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-4c90f09e76fab76df89ccaa1c36f832d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-5b522d27dd381cc03d49245c9b2ba952.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-4c90f09e76fab76df89ccaa1c36f832d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="../../assets/css/styles.css">
+<meta property="og:title" content="Forecasting Influenza in South Africa – Devon Allies">
+<meta property="og:description" content="Forecasting South Africa’s weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons.">
+<meta property="og:image" content="https://devonallies.co.za/projects/za-influenza-forecasting/images/thumbnail.jpg">
+<meta property="og:site_name" content="Devon Allies">
+<meta property="og:image:height" content="655">
+<meta property="og:image:width" content="1200">
+<meta name="twitter:title" content="Forecasting Influenza in South Africa – Devon Allies">
+<meta name="twitter:description" content="Forecasting South Africa’s weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons.">
+<meta name="twitter:image" content="https://devonallies.co.za/projects/za-influenza-forecasting/images/thumbnail.jpg">
+<meta name="twitter:creator" content="@CompBioSeq">
+<meta name="twitter:site" content="@CompBioSeq">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+
+<body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Devon Allies</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../tutorials.html"> 
+<span class="menu-text">Tutorials</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../publications.html"> 
+<span class="menu-text">Publications &amp; Writing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../resources.html"> 
+<span class="menu-text">Resources</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About Me</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../contact.html"> 
+<span class="menu-text">Contact</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul class="collapse">
+  <li><a href="#why-i-built-this" id="toc-why-i-built-this" class="nav-link active" data-scroll-target="#why-i-built-this">Why I built this</a></li>
+  <li><a href="#the-data" id="toc-the-data" class="nav-link" data-scroll-target="#the-data">The data</a></li>
+  <li><a href="#how-the-forecasts-were-tested" id="toc-how-the-forecasts-were-tested" class="nav-link" data-scroll-target="#how-the-forecasts-were-tested">How the forecasts were tested</a></li>
+  <li><a href="#results" id="toc-results" class="nav-link" data-scroll-target="#results">Results</a></li>
+  <li><a href="#how-this-connects-to-my-other-work" id="toc-how-this-connects-to-my-other-work" class="nav-link" data-scroll-target="#how-this-connects-to-my-other-work">How this connects to my other work</a></li>
+  <li><a href="#what-i-learned" id="toc-what-i-learned" class="nav-link" data-scroll-target="#what-i-learned">What I learned</a></li>
+  <li><a href="#limitations-and-next-steps" id="toc-limitations-and-next-steps" class="nav-link" data-scroll-target="#limitations-and-next-steps">Limitations and next steps</a></li>
+  <li><a href="#data-and-reproducing-this-analysis" id="toc-data-and-reproducing-this-analysis" class="nav-link" data-scroll-target="#data-and-reproducing-this-analysis">Data and reproducing this analysis</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Forecasting Influenza in South Africa</h1>
+<p class="subtitle lead">One to four weeks ahead from WHO FluNet surveillance data, tested on two unseen seasons</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">Public health</div>
+    <div class="quarto-category">Forecasting</div>
+    <div class="quarto-category">Time series</div>
+    <div class="quarto-category">R</div>
+    <div class="quarto-category">Python</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    Forecasting South Africa’s weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Devon-Lee Allies </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>At a glance
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li><strong>Question:</strong> how well can South Africa’s weekly influenza test positivity be forecast one to four weeks ahead?</li>
+<li><strong>Data:</strong> WHO FluNet laboratory surveillance <span class="citation" data-cites="who_flunet">(<a href="#ref-who_flunet" role="doc-biblioref">World Health Organization, 2026a</a>)</span>, downloaded by the code, so the analysis can be <a href="#data-and-reproducing-this-analysis">reproduced</a>: 873 weeks from January 2010 to November 2026</li>
+<li><strong>Test:</strong> every week of the 2025 and 2026 seasons (98 weeks), forecast from the data available at the time; the models were fitted only on earlier years</li>
+<li><strong>Result:</strong> SARIMAX (seasonal Fourier terms with ARIMA errors) was the most accurate model at every horizon, 49% more accurate than a same-week-last-year forecast one week ahead, with well-calibrated 80% intervals</li>
+<li><strong>Tools:</strong> R (readr, dplyr, tidyr, ggplot2) for import, cleaning and figures; Python (pandas, statsmodels, scikit-learn) for the models; Quarto</li>
+</ul>
+</div>
+</div>
+<section id="why-i-built-this" class="level2">
+<h2 class="anchored" data-anchor-id="why-i-built-this">Why I built this</h2>
+<p>Influenza surveillance reports what has already happened: how many specimens tested positive last week. Planning needs the next few weeks: when to expect the peak, how high it will be, and when it’s over. Forecasting turns the surveillance series into that.</p>
+<p>I also wanted a project that shows a different side of working with public health data. The model is the small part. Most of the work is understanding how the series was collected, finding where it changes, and testing forecasts fairly, the way they would have been used at the time.</p>
+</section>
+<section id="the-data" class="level2">
+<h2 class="anchored" data-anchor-id="the-data">The data</h2>
+<p>FluNet is the World Health Organization’s global database of influenza laboratory surveillance <span class="citation" data-cites="who_flunet">(<a href="#ref-who_flunet" role="doc-biblioref">World Health Organization, 2026a</a>)</span>. Each row is one country, one week and one type of surveillance site, with the number of specimens tested and the number positive for each influenza type and subtype. The download covers 192 countries; this project uses South Africa only. The field definitions come from the dictionary that WHO publishes with the data (<code>VIW_FLU_METADATA.csv</code>).</p>
+<p>The value to forecast is the <strong>percentage of specimens that tested positive for influenza</strong> each week. Raw counts of positives would mix two things: how much flu there is, and how many specimens were tested. Testing volumes change from year to year, so the percentage is the fairer measure.</p>
+<p>The data is imported and cleaned in R:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Import: South Africa's FluNet rows, downloaded from WHO's FluMart API the first</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># time and read from the saved copy after that</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>flunet_url <span class="ot">&lt;-</span> <span class="fu">paste0</span>(<span class="st">"https://xmart-api-public.who.int/FLUMART/VIW_FNT"</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>                     <span class="st">"?$format=csv&amp;$filter=COUNTRY_CODE%20eq%20'ZAF'"</span>)</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>flunet_file <span class="ot">&lt;-</span> <span class="st">"data/flunet_zaf.csv"</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">file.exists</span>(flunet_file)) {</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">dir.create</span>(<span class="st">"data"</span>, <span class="at">showWarnings =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">download.file</span>(flunet_url, flunet_file, <span class="at">mode =</span> <span class="st">"wb"</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>LAST_WEEK <span class="ot">&lt;-</span> <span class="fu">as.Date</span>(<span class="st">"2026-11-16"</span>)   <span class="co"># the last week analysed here; later weeks are ignored</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>za_all <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(flunet_file, <span class="at">guess_max =</span> <span class="dv">5000</span>, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">week =</span> <span class="fu">as.Date</span>(ISO_WEEKSTARTDATE)) <span class="sc">|&gt;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(week <span class="sc">&lt;=</span> LAST_WEEK)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>first_year_all <span class="ot">&lt;-</span> <span class="fu">year</span>(<span class="fu">min</span>(za_all<span class="sc">$</span>week))</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="co"># Clean: from 2010; rebuild blank influenza A totals from their subtype columns;</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="co"># one row per week; flag the COVID-19 years</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a>a_sub <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"AH1N12009"</span>, <span class="st">"AH1"</span>, <span class="st">"AH3"</span>, <span class="st">"AH5"</span>, <span class="st">"AH7N9"</span>, <span class="st">"AOTHER_SUBTYPE"</span>, <span class="st">"ANOTSUBTYPED"</span>, <span class="st">"ANOTSUBTYPABLE"</span>)</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>za <span class="ot">&lt;-</span> za_all <span class="sc">|&gt;</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(week <span class="sc">&gt;=</span> <span class="fu">as.Date</span>(<span class="st">"2010-01-01"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">a_sum =</span> <span class="fu">rowSums</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(a_sub)), <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>         <span class="at">a_n   =</span> <span class="fu">rowSums</span>(<span class="sc">!</span><span class="fu">is.na</span>(<span class="fu">across</span>(<span class="fu">all_of</span>(a_sub)))),</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>         <span class="at">inf_a =</span> <span class="fu">coalesce</span>(INF_A, <span class="fu">if_else</span>(a_n <span class="sc">&gt;</span> <span class="dv">0</span>, a_sum, <span class="cn">NA_real_</span>)),</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>         <span class="at">pos   =</span> inf_a <span class="sc">+</span> INF_B,</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>         <span class="at">pct   =</span> <span class="dv">100</span> <span class="sc">*</span> pos <span class="sc">/</span> SPEC_PROCESSED_NB)</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>n_blank_a <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(za<span class="sc">$</span>INF_A))</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a>series <span class="ot">&lt;-</span> za <span class="sc">|&gt;</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(week, pct, pos, <span class="at">spec =</span> SPEC_PROCESSED_NB, <span class="at">source =</span> ORIGIN_SOURCE) <span class="sc">|&gt;</span></span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">complete</span>(<span class="at">week =</span> <span class="fu">seq</span>(<span class="fu">min</span>(week), <span class="fu">max</span>(week), <span class="at">by =</span> <span class="st">"week"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(week) <span class="sc">|&gt;</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">year   =</span> <span class="fu">year</span>(week),</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>         <span class="at">iso_wk =</span> <span class="fu">pmin</span>(<span class="fu">isoweek</span>(week), <span class="dv">52</span>),</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>         <span class="at">covid  =</span> year <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">2020</span>, <span class="dv">2021</span>))</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a>switch_week <span class="ot">&lt;-</span> <span class="fu">min</span>(series<span class="sc">$</span>week[series<span class="sc">$</span>source <span class="sc">%in%</span> <span class="st">"SENTINEL"</span>])</span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>n_missing   <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(series<span class="sc">$</span>pct))</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>by_year <span class="ot">&lt;-</span> series <span class="sc">|&gt;</span></span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(year) <span class="sc">|&gt;</span></span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">peak    =</span> <span class="fu">max</span>(pct, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),          <span class="co"># the highest week</span></span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>            <span class="at">peak_wk =</span> iso_wk[<span class="fu">which.max</span>(pct)],</span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>            <span class="at">pct_year =</span> <span class="dv">100</span> <span class="sc">*</span> <span class="fu">sum</span>(pos, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">/</span> <span class="fu">sum</span>(spec, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),   <span class="co"># the whole year</span></span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>            <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>yr <span class="ot">&lt;-</span> <span class="cf">function</span>(y, <span class="at">col =</span> <span class="st">"pct_year"</span>) by_year[[col]][by_year<span class="sc">$</span>year <span class="sc">==</span> y]</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>normal <span class="ot">&lt;-</span> <span class="fu">filter</span>(by_year, <span class="sc">!</span>year <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">2020</span>, <span class="dv">2021</span>))</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>peak_wk_median <span class="ot">&lt;-</span> <span class="cf">function</span>(years) <span class="fu">median</span>(by_year<span class="sc">$</span>peak_wk[by_year<span class="sc">$</span>year <span class="sc">%in%</span> years])</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a>spec_wk <span class="ot">&lt;-</span> <span class="cf">function</span>(years) <span class="fu">median</span>(series<span class="sc">$</span>spec[series<span class="sc">$</span>year <span class="sc">%in%</span> years], <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a>rng <span class="ot">&lt;-</span> <span class="cf">function</span>(years) {</span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a>  v <span class="ot">&lt;-</span> by_year<span class="sc">$</span>pct_year[by_year<span class="sc">$</span>year <span class="sc">%in%</span> years]</span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a>  <span class="fu">sprintf</span>(<span class="st">"%.0f–%.0f%%"</span>, <span class="fu">min</span>(v), <span class="fu">max</span>(v))</span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(series, <span class="fu">aes</span>(week, pct)) <span class="sc">+</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">annotate</span>(<span class="st">"rect"</span>, <span class="at">xmin =</span> <span class="fu">as.Date</span>(<span class="st">"2020-01-01"</span>), <span class="at">xmax =</span> <span class="fu">as.Date</span>(<span class="st">"2021-12-31"</span>), <span class="at">ymin =</span> <span class="sc">-</span><span class="cn">Inf</span>, <span class="at">ymax =</span> <span class="cn">Inf</span>,</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>           <span class="at">fill =</span> GREY, <span class="at">alpha =</span> <span class="fl">0.3</span>) <span class="sc">+</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">annotate</span>(<span class="st">"rect"</span>, <span class="at">xmin =</span> <span class="fu">as.Date</span>(<span class="st">"2025-01-06"</span>), <span class="at">xmax =</span> <span class="fu">max</span>(series<span class="sc">$</span>week), <span class="at">ymin =</span> <span class="sc">-</span><span class="cn">Inf</span>, <span class="at">ymax =</span> <span class="cn">Inf</span>,</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>           <span class="at">fill =</span> ORANGE, <span class="at">alpha =</span> <span class="fl">0.12</span>) <span class="sc">+</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">colour =</span> TEAL, <span class="at">linewidth =</span> <span class="fl">0.4</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">+</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">xintercept =</span> switch_week, <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">linewidth =</span> <span class="fl">0.4</span>) <span class="sc">+</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">annotate</span>(<span class="st">"text"</span>, <span class="at">x =</span> <span class="fu">as.Date</span>(<span class="st">"2020-02-15"</span>), <span class="at">y =</span> <span class="dv">54</span>, <span class="at">label =</span> <span class="st">"COVID-19</span><span class="sc">\n</span><span class="st">years"</span>, <span class="at">hjust =</span> <span class="dv">0</span>, <span class="at">vjust =</span> <span class="dv">1</span>, <span class="at">size =</span> <span class="dv">3</span>) <span class="sc">+</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">annotate</span>(<span class="st">"text"</span>, <span class="at">x =</span> switch_week <span class="sc">+</span> <span class="dv">40</span>, <span class="at">y =</span> <span class="dv">54</span>, <span class="at">label =</span> <span class="st">"sentinel sites</span><span class="sc">\n</span><span class="st">from 2022"</span>, <span class="at">hjust =</span> <span class="dv">0</span>, <span class="at">vjust =</span> <span class="dv">1</span>, <span class="at">size =</span> <span class="dv">3</span>) <span class="sc">+</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">annotate</span>(<span class="st">"text"</span>, <span class="at">x =</span> <span class="fu">as.Date</span>(<span class="st">"2025-02-01"</span>), <span class="at">y =</span> <span class="dv">54</span>, <span class="at">label =</span> <span class="st">"test"</span>, <span class="at">hjust =</span> <span class="dv">0</span>, <span class="at">vjust =</span> <span class="dv">1</span>, <span class="at">size =</span> <span class="dv">3</span>, <span class="at">colour =</span> ORANGE) <span class="sc">+</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_date</span>(<span class="at">date_breaks =</span> <span class="st">"2 years"</span>, <span class="at">date_labels =</span> <span class="st">"%Y"</span>) <span class="sc">+</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"% of specimens positive"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div id="fig-series" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-series-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-series-1.png" class="img-fluid figure-img" width="864">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-series-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Weekly influenza test positivity in South Africa. Grey: the COVID-19 years, left out of model fitting. The dashed line marks the change of surveillance source; the orange area at the right is the test period.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<section id="four-things-to-deal-with-first" class="level3">
+<h3 class="anchored" data-anchor-id="four-things-to-deal-with-first">Four things to deal with first</h3>
+<p><strong>1. A change of source in 2022.</strong> Up to 27 December 2021, South Africa’s rows are labelled as coming from an undefined surveillance type. From 3 January 2022, they come from sentinel sites, and only these rows carry WHO’s flag marking the country’s preferred source for positivity analysis. The two never overlap, so there is one value per week. The change isn’t invisible: in 2022 and 2023 the new sites tested more specimens each week (a median of 205 a week, against 134 in 2015–2019), and yearly positivity since the change (9–15%) has run a little lower than before it (12–19%). But the two ranges overlap, the seasonal shape is the same, and the year-to-year variation is larger than the shift, so I joined them into one series. A model that weights recent weeks most, as these do, adjusts to a modest change in level; it’s still a reason to read the results with the change in mind.</p>
+<p><strong>2. The COVID-19 years don’t follow the pattern.</strong> Positivity across the whole year was 2.5% in 2020 and 4.9% in 2021, against 9–19% in the other years since 2010, and the 2021 peak came in week 47, not mid-year. A model trained on those weeks would learn a seasonal pattern that only applied then. I treated 2020 and 2021 as missing: the SARIMAX model handles missing weeks directly, and the other models simply leave them out.</p>
+<p><strong>3. Blank values that are really zeros.</strong> In 22 weeks the total for influenza A is blank. In each of them, every influenza A subtype column is 0 and the specimens add up to the influenza B positives plus the negatives, so the true value is 0. Treating blanks as zeros everywhere would be risky, so the cleaning step rebuilds the total from its subtype columns instead.</p>
+<p><strong>4. Where to start.</strong> South Africa’s series goes back to 1997, but the early years are patchy: some weeks report more positives than specimens, and others have no specimen counts at all. From 2010 there is a value for almost every week (the 8 gaps are all over the December holidays, outside the flu season), so the series starts there.</p>
+</section>
+</section>
+<section id="how-the-forecasts-were-tested" class="level2">
+<h2 class="anchored" data-anchor-id="how-the-forecasts-were-tested">How the forecasts were tested</h2>
+<p>The aim is a fair test: each forecast may use only the data that would have existed when it was made.</p>
+<ul>
+<li><strong>Training:</strong> 2010 to 2024, without the COVID-19 years. Every model’s settings were chosen and fitted on these years only.</li>
+<li><strong>Testing:</strong> every week from January 2025 to the latest week in the data, 98 weeks covering two seasons. For each test week, forecasts were made <strong>1, 2, 3 and 4 weeks earlier</strong>, using only the data up to that point.</li>
+<li><strong>Measure:</strong> the mean absolute error (MAE), the average gap between the forecast and what happened, in percentage points.</li>
+</ul>
+<section id="the-models" class="level3">
+<h3 class="anchored" data-anchor-id="the-models">The models</h3>
+<p>A forecasting model is only useful if it beats simple rules, so three baselines come first <span class="citation" data-cites="hyndman2021">(<a href="#ref-hyndman2021" role="doc-biblioref">Hyndman and Athanasopoulos, 2021</a>)</span>:</p>
+<div id="tbl-models" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-models-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: The five forecasting approaches
+</figcaption>
+<div aria-describedby="tbl-models-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Model</th>
+<th>Forecast</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><strong>Persistence</strong></td>
+<td>The latest observed week carries on unchanged</td>
+</tr>
+<tr class="even">
+<td><strong>Seasonal naive</strong></td>
+<td>The same week last year</td>
+</tr>
+<tr class="odd">
+<td><strong>Climatology</strong></td>
+<td>The average of the same week in all earlier years</td>
+</tr>
+<tr class="even">
+<td><strong>SARIMAX</strong></td>
+<td>A smooth yearly pattern (Fourier terms) plus ARIMA errors for the week-to-week momentum, fitted with statsmodels <span class="citation" data-cites="seabold2010">(<a href="#ref-seabold2010" role="doc-biblioref">Seabold and Perktold, 2010</a>)</span></td>
+</tr>
+<tr class="odd">
+<td><strong>Gradient boosting</strong></td>
+<td>A separate model for each horizon, learning from the last four weeks, the change between them, last year’s value and the time of year, with scikit-learn <span class="citation" data-cites="pedregosa2011">(<a href="#ref-pedregosa2011" role="doc-biblioref">Pedregosa et al., 2011</a>)</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>The yearly pattern comes from Fourier terms: pairs of sine and cosine waves that repeat over a set number of weeks <span class="citation" data-cites="hyndman2021">(<a href="#ref-hyndman2021" role="doc-biblioref">Hyndman and Athanasopoulos, 2021</a>)</span>. Which number? The obvious answer is 52, but a year is 365.25 days, or 365.25 ÷ 7 = <strong>52.18 weeks</strong>. A 52-week cycle is 364 days long, so it slips about 1.25 days a year against the calendar: over the 17 years from 2010, about three weeks. If flu followed the calendar exactly, a 52-week cycle would place each season’s peak a little earlier every year, and 52.18 would be the right length. Seasonal ARIMA can’t use 52.18 (it needs a whole number of weeks per cycle), which is one reason to use Fourier terms, which can.</p>
+<p>So I tried both and let the training data decide, by AIC, like the model’s other settings. The <strong>52-week</strong> cycle fitted better (AIC 1646 for 52 weeks against 1662 for 52.18). The reason is in the data: South African seasons have peaked earlier recently, in week 23 on median since 2022, against week 26.5 in 2010–2019. A 52-week cycle drifts earlier by itself, and here that drift happens to follow the real shift. That’s a convenient match rather than a rule: if the timing settles, the drift will start to work against the model, so it should be refitted as new seasons arrive.</p>
+<p>The model works on the square root of the percentage, which keeps forecasts above zero and steadies the week-to-week variation, and the number of Fourier pairs and the ARIMA order were chosen by AIC on the training years too. The models and their scoring run in Python, on the series cleaned in R:</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> warnings</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> statsmodels.tsa.statespace.sarimax <span class="im">import</span> SARIMAX</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.ensemble <span class="im">import</span> HistGradientBoostingRegressor</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>warnings.filterwarnings(<span class="st">"ignore"</span>)</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co"># The cleaned weekly series from R</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> r.series.copy()</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>s[<span class="st">"week"</span>] <span class="op">=</span> pd.to_datetime(s[<span class="st">"week"</span>])</span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>s <span class="op">=</span> s.set_index(<span class="st">"week"</span>).asfreq(<span class="st">"W-MON"</span>)</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>y <span class="op">=</span> s[<span class="st">"pct"</span>].astype(<span class="bu">float</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>covid <span class="op">=</span> s[<span class="st">"covid"</span>].astype(<span class="bu">bool</span>).values</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>y_fit <span class="op">=</span> y.where(<span class="op">~</span>covid)                       <span class="co"># the COVID-19 years are treated as missing</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>iso_wk <span class="op">=</span> s[<span class="st">"iso_wk"</span>].astype(<span class="bu">int</span>)</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>year <span class="op">=</span> s[<span class="st">"year"</span>].astype(<span class="bu">int</span>)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>HOLD <span class="op">=</span> pd.Timestamp(<span class="st">"2025-01-06"</span>)</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>train <span class="op">=</span> y.index <span class="op">&lt;</span> HOLD</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>targets <span class="op">=</span> y.index[<span class="op">~</span>train]</span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>H <span class="op">=</span> [<span class="dv">1</span>, <span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>]</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>rows <span class="op">=</span> []</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> add(model, h, tgt, pred, lo<span class="op">=</span>np.nan, hi<span class="op">=</span>np.nan):</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    rows.append(<span class="bu">dict</span>(model<span class="op">=</span>model, h<span class="op">=</span>h, target<span class="op">=</span>tgt, pred<span class="op">=</span><span class="bu">max</span>(pred, <span class="dv">0</span>), actual<span class="op">=</span>y[tgt], lo<span class="op">=</span>lo, hi<span class="op">=</span>hi))</span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Baselines. Climatology: the mean of the same ISO week in earlier (non-COVID) years</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>clim <span class="op">=</span> pd.DataFrame({<span class="st">"y"</span>: y_fit, <span class="st">"wk"</span>: iso_wk, <span class="st">"year"</span>: year})</span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> climatology(tgt):</span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> clim[(clim.year <span class="op">&lt;</span> tgt.year) <span class="op">&amp;</span> (clim.wk <span class="op">==</span> iso_wk[tgt])].y.mean()</span>
+<span id="cb3-30"><a href="#cb3-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-31"><a href="#cb3-31" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> h <span class="kw">in</span> H:</span>
+<span id="cb3-32"><a href="#cb3-32" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tgt <span class="kw">in</span> targets:</span>
+<span id="cb3-33"><a href="#cb3-33" aria-hidden="true" tabindex="-1"></a>        origin <span class="op">=</span> tgt <span class="op">-</span> pd.Timedelta(weeks<span class="op">=</span>h)</span>
+<span id="cb3-34"><a href="#cb3-34" aria-hidden="true" tabindex="-1"></a>        add(<span class="st">"Persistence"</span>, h, tgt, y[origin])</span>
+<span id="cb3-35"><a href="#cb3-35" aria-hidden="true" tabindex="-1"></a>        add(<span class="st">"Seasonal naive"</span>, h, tgt, y[tgt <span class="op">-</span> pd.Timedelta(weeks<span class="op">=</span><span class="dv">52</span>)])</span>
+<span id="cb3-36"><a href="#cb3-36" aria-hidden="true" tabindex="-1"></a>        add(<span class="st">"Climatology"</span>, h, tgt, climatology(tgt))</span>
+<span id="cb3-37"><a href="#cb3-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-38"><a href="#cb3-38" aria-hidden="true" tabindex="-1"></a><span class="co"># SARIMAX: Fourier terms for the yearly cycle plus ARIMA errors, on the square-root scale.</span></span>
+<span id="cb3-39"><a href="#cb3-39" aria-hidden="true" tabindex="-1"></a><span class="co"># The cycle length (52 weeks or a calendar year of 52.18), the number of Fourier pairs K</span></span>
+<span id="cb3-40"><a href="#cb3-40" aria-hidden="true" tabindex="-1"></a><span class="co"># and the ARIMA order are all chosen by AIC on the training years</span></span>
+<span id="cb3-41"><a href="#cb3-41" aria-hidden="true" tabindex="-1"></a>t <span class="op">=</span> np.arange(<span class="bu">len</span>(y))</span>
+<span id="cb3-42"><a href="#cb3-42" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fourier(K, period):</span>
+<span id="cb3-43"><a href="#cb3-43" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame({<span class="ss">f"</span><span class="sc">{</span>f<span class="sc">}{</span>k<span class="sc">}</span><span class="ss">"</span>: fn(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> k <span class="op">*</span> t <span class="op">/</span> period)</span>
+<span id="cb3-44"><a href="#cb3-44" aria-hidden="true" tabindex="-1"></a>                         <span class="cf">for</span> k <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, K <span class="op">+</span> <span class="dv">1</span>) <span class="cf">for</span> f, fn <span class="kw">in</span> ((<span class="st">"sin"</span>, np.sin), (<span class="st">"cos"</span>, np.cos))},</span>
+<span id="cb3-45"><a href="#cb3-45" aria-hidden="true" tabindex="-1"></a>                        index<span class="op">=</span>y.index)</span>
+<span id="cb3-46"><a href="#cb3-46" aria-hidden="true" tabindex="-1"></a>fits <span class="op">=</span> [(SARIMAX(np.sqrt(y_fit[train]), exog<span class="op">=</span>fourier(K, period)[train], order<span class="op">=</span>order, trend<span class="op">=</span><span class="st">"c"</span>).fit(disp<span class="op">=</span><span class="va">False</span>),</span>
+<span id="cb3-47"><a href="#cb3-47" aria-hidden="true" tabindex="-1"></a>         K, order, period)</span>
+<span id="cb3-48"><a href="#cb3-48" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> period <span class="kw">in</span> (<span class="fl">52.0</span>, <span class="fl">365.25</span> <span class="op">/</span> <span class="dv">7</span>) <span class="cf">for</span> K <span class="kw">in</span> (<span class="dv">2</span>, <span class="dv">3</span>, <span class="dv">4</span>)</span>
+<span id="cb3-49"><a href="#cb3-49" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> order <span class="kw">in</span> [(<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">0</span>), (<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">0</span>), (<span class="dv">3</span>, <span class="dv">0</span>, <span class="dv">0</span>), (<span class="dv">1</span>, <span class="dv">0</span>, <span class="dv">1</span>), (<span class="dv">2</span>, <span class="dv">0</span>, <span class="dv">1</span>)]]</span>
+<span id="cb3-50"><a href="#cb3-50" aria-hidden="true" tabindex="-1"></a>best, K, order, period <span class="op">=</span> <span class="bu">min</span>(fits, key<span class="op">=</span><span class="kw">lambda</span> f: f[<span class="dv">0</span>].aic)</span>
+<span id="cb3-51"><a href="#cb3-51" aria-hidden="true" tabindex="-1"></a>aic_by_period <span class="op">=</span> {p: <span class="bu">min</span>(f[<span class="dv">0</span>].aic <span class="cf">for</span> f <span class="kw">in</span> fits <span class="cf">if</span> f[<span class="dv">3</span>] <span class="op">==</span> p) <span class="cf">for</span> p <span class="kw">in</span> (<span class="fl">52.0</span>, <span class="fl">365.25</span> <span class="op">/</span> <span class="dv">7</span>)}</span>
+<span id="cb3-52"><a href="#cb3-52" aria-hidden="true" tabindex="-1"></a>aic_52, aic_5218 <span class="op">=</span> aic_by_period[<span class="fl">52.0</span>], aic_by_period[<span class="fl">365.25</span> <span class="op">/</span> <span class="dv">7</span>]</span>
+<span id="cb3-53"><a href="#cb3-53" aria-hidden="true" tabindex="-1"></a><span class="co"># Keep the fitted parameters and run the model through every week; a dynamic prediction</span></span>
+<span id="cb3-54"><a href="#cb3-54" aria-hidden="true" tabindex="-1"></a><span class="co"># starting at week i - h + 1 uses only the data up to the forecast origin</span></span>
+<span id="cb3-55"><a href="#cb3-55" aria-hidden="true" tabindex="-1"></a>full <span class="op">=</span> best.<span class="bu">apply</span>(np.sqrt(y_fit), exog<span class="op">=</span>fourier(K, period))</span>
+<span id="cb3-56"><a href="#cb3-56" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> h <span class="kw">in</span> H:</span>
+<span id="cb3-57"><a href="#cb3-57" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tgt <span class="kw">in</span> targets:</span>
+<span id="cb3-58"><a href="#cb3-58" aria-hidden="true" tabindex="-1"></a>        i <span class="op">=</span> y.index.get_loc(tgt)</span>
+<span id="cb3-59"><a href="#cb3-59" aria-hidden="true" tabindex="-1"></a>        p <span class="op">=</span> full.get_prediction(start<span class="op">=</span>i <span class="op">-</span> h <span class="op">+</span> <span class="dv">1</span>, end<span class="op">=</span>i, dynamic<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-60"><a href="#cb3-60" aria-hidden="true" tabindex="-1"></a>        mean, (lo, hi) <span class="op">=</span> p.predicted_mean.iloc[<span class="op">-</span><span class="dv">1</span>], p.conf_int(alpha<span class="op">=</span><span class="fl">0.2</span>).iloc[<span class="op">-</span><span class="dv">1</span>]</span>
+<span id="cb3-61"><a href="#cb3-61" aria-hidden="true" tabindex="-1"></a>        add(<span class="st">"SARIMAX"</span>, h, tgt, mean <span class="op">**</span> <span class="dv">2</span>, <span class="bu">max</span>(lo, <span class="dv">0</span>) <span class="op">**</span> <span class="dv">2</span>, <span class="bu">max</span>(hi, <span class="dv">0</span>) <span class="op">**</span> <span class="dv">2</span>)</span>
+<span id="cb3-62"><a href="#cb3-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-63"><a href="#cb3-63" aria-hidden="true" tabindex="-1"></a><span class="co"># Gradient boosting: one direct model per horizon; each row describes a target week</span></span>
+<span id="cb3-64"><a href="#cb3-64" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> features(h):</span>
+<span id="cb3-65"><a href="#cb3-65" aria-hidden="true" tabindex="-1"></a>    f <span class="op">=</span> pd.DataFrame(index<span class="op">=</span>y.index)</span>
+<span id="cb3-66"><a href="#cb3-66" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> lag <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">4</span>):</span>
+<span id="cb3-67"><a href="#cb3-67" aria-hidden="true" tabindex="-1"></a>        f[<span class="ss">f"lag</span><span class="sc">{</span>lag<span class="sc">}</span><span class="ss">"</span>] <span class="op">=</span> y_fit.shift(h <span class="op">+</span> lag)            <span class="co"># the origin week and the three before it</span></span>
+<span id="cb3-68"><a href="#cb3-68" aria-hidden="true" tabindex="-1"></a>    f[<span class="st">"change"</span>] <span class="op">=</span> f.lag0 <span class="op">-</span> f.lag1</span>
+<span id="cb3-69"><a href="#cb3-69" aria-hidden="true" tabindex="-1"></a>    f[<span class="st">"last_year"</span>] <span class="op">=</span> y_fit.shift(<span class="dv">52</span>)</span>
+<span id="cb3-70"><a href="#cb3-70" aria-hidden="true" tabindex="-1"></a>    f[<span class="st">"wk_sin"</span>], f[<span class="st">"wk_cos"</span>] <span class="op">=</span> np.sin(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> iso_wk <span class="op">/</span> <span class="dv">52</span>), np.cos(<span class="dv">2</span> <span class="op">*</span> np.pi <span class="op">*</span> iso_wk <span class="op">/</span> <span class="dv">52</span>)</span>
+<span id="cb3-71"><a href="#cb3-71" aria-hidden="true" tabindex="-1"></a>    f[<span class="st">"climatology"</span>] <span class="op">=</span> [climatology(w) <span class="cf">for</span> w <span class="kw">in</span> y.index]</span>
+<span id="cb3-72"><a href="#cb3-72" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> f</span>
+<span id="cb3-73"><a href="#cb3-73" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> h <span class="kw">in</span> H:</span>
+<span id="cb3-74"><a href="#cb3-74" aria-hidden="true" tabindex="-1"></a>    F <span class="op">=</span> features(h)</span>
+<span id="cb3-75"><a href="#cb3-75" aria-hidden="true" tabindex="-1"></a>    use <span class="op">=</span> train <span class="op">&amp;</span> y_fit.notna()</span>
+<span id="cb3-76"><a href="#cb3-76" aria-hidden="true" tabindex="-1"></a>    gb <span class="op">=</span> HistGradientBoostingRegressor(max_iter<span class="op">=</span><span class="dv">300</span>, learning_rate<span class="op">=</span><span class="fl">0.05</span>, max_leaf_nodes<span class="op">=</span><span class="dv">15</span>,</span>
+<span id="cb3-77"><a href="#cb3-77" aria-hidden="true" tabindex="-1"></a>                                       min_samples_leaf<span class="op">=</span><span class="dv">10</span>, random_state<span class="op">=</span><span class="dv">1</span>).fit(F[use], y_fit[use])</span>
+<span id="cb3-78"><a href="#cb3-78" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> tgt, pred <span class="kw">in</span> <span class="bu">zip</span>(targets, gb.predict(F.loc[targets])):</span>
+<span id="cb3-79"><a href="#cb3-79" aria-hidden="true" tabindex="-1"></a>        add(<span class="st">"Gradient boosting"</span>, h, tgt, pred)</span>
+<span id="cb3-80"><a href="#cb3-80" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-81"><a href="#cb3-81" aria-hidden="true" tabindex="-1"></a><span class="co"># Score: mean absolute error by model and horizon, skill against the seasonal naive</span></span>
+<span id="cb3-82"><a href="#cb3-82" aria-hidden="true" tabindex="-1"></a><span class="co"># forecast, and how often the 80% intervals contained the observed value</span></span>
+<span id="cb3-83"><a href="#cb3-83" aria-hidden="true" tabindex="-1"></a>fc <span class="op">=</span> pd.DataFrame(rows)</span>
+<span id="cb3-84"><a href="#cb3-84" aria-hidden="true" tabindex="-1"></a>fc[<span class="st">"err"</span>] <span class="op">=</span> (fc.pred <span class="op">-</span> fc.actual).<span class="bu">abs</span>()</span>
+<span id="cb3-85"><a href="#cb3-85" aria-hidden="true" tabindex="-1"></a>fc[<span class="st">"in_season"</span>] <span class="op">=</span> fc.target.dt.isocalendar().week.between(<span class="dv">14</span>, <span class="dv">40</span>).values</span>
+<span id="cb3-86"><a href="#cb3-86" aria-hidden="true" tabindex="-1"></a>mae <span class="op">=</span> fc.groupby([<span class="st">"model"</span>, <span class="st">"h"</span>], as_index<span class="op">=</span><span class="va">False</span>).err.mean()</span>
+<span id="cb3-87"><a href="#cb3-87" aria-hidden="true" tabindex="-1"></a>mae_season <span class="op">=</span> fc[fc.in_season].groupby([<span class="st">"model"</span>, <span class="st">"h"</span>], as_index<span class="op">=</span><span class="va">False</span>).err.mean()</span>
+<span id="cb3-88"><a href="#cb3-88" aria-hidden="true" tabindex="-1"></a>sx <span class="op">=</span> fc[fc.model <span class="op">==</span> <span class="st">"SARIMAX"</span>]</span>
+<span id="cb3-89"><a href="#cb3-89" aria-hidden="true" tabindex="-1"></a>coverage <span class="op">=</span> sx.assign(hit<span class="op">=</span>(sx.actual <span class="op">&gt;=</span> sx.lo) <span class="op">&amp;</span> (sx.actual <span class="op">&lt;=</span> sx.hi)).groupby(<span class="st">"h"</span>, as_index<span class="op">=</span><span class="va">False</span>).hit.mean()</span>
+<span id="cb3-90"><a href="#cb3-90" aria-hidden="true" tabindex="-1"></a>fc[<span class="st">"target"</span>] <span class="op">=</span> fc.target.dt.strftime(<span class="st">"%Y-%m-</span><span class="sc">%d</span><span class="st">"</span>)        <span class="co"># plain dates for R</span></span>
+<span id="cb3-91"><a href="#cb3-91" aria-hidden="true" tabindex="-1"></a>n_targets, sarimax_K, sarimax_order, sarimax_period <span class="op">=</span> <span class="bu">len</span>(targets), K, <span class="bu">str</span>(order), <span class="bu">round</span>(period, <span class="dv">2</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+</section>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">Results</h2>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>mae <span class="sc">|&gt;</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(h) <span class="sc">|&gt;</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">cell =</span> <span class="fu">if_else</span>(err <span class="sc">==</span> <span class="fu">min</span>(err), <span class="fu">sprintf</span>(<span class="st">"**%.2f**"</span>, err), <span class="fu">sprintf</span>(<span class="st">"%.2f"</span>, err))) <span class="sc">|&gt;</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">h =</span> <span class="fu">paste</span>(h, <span class="fu">if_else</span>(h <span class="sc">==</span> <span class="dv">1</span>, <span class="st">"week ahead"</span>, <span class="st">"weeks ahead"</span>)),</span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">model =</span> <span class="fu">factor</span>(model, <span class="at">levels =</span> order_models)) <span class="sc">|&gt;</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(model, h, cell) <span class="sc">|&gt;</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> h, <span class="at">values_from =</span> cell) <span class="sc">|&gt;</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(model) <span class="sc">|&gt;</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(<span class="at">Model =</span> model) <span class="sc">|&gt;</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>(<span class="at">align =</span> <span class="st">"lrrrr"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-mae" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-mae-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: Mean absolute error in percentage points over the test weeks, by forecast horizon. Lower is better; the best model at each horizon is in bold.
+</figcaption>
+<div aria-describedby="tbl-mae-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 24%">
+<col style="width: 17%">
+<col style="width: 19%">
+<col style="width: 19%">
+<col style="width: 19%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Model</th>
+<th style="text-align: right;">1 week ahead</th>
+<th style="text-align: right;">2 weeks ahead</th>
+<th style="text-align: right;">3 weeks ahead</th>
+<th style="text-align: right;">4 weeks ahead</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">SARIMAX</td>
+<td style="text-align: right;"><strong>3.10</strong></td>
+<td style="text-align: right;"><strong>3.73</strong></td>
+<td style="text-align: right;"><strong>4.29</strong></td>
+<td style="text-align: right;"><strong>4.59</strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Persistence</td>
+<td style="text-align: right;">3.51</td>
+<td style="text-align: right;">4.08</td>
+<td style="text-align: right;">4.82</td>
+<td style="text-align: right;">5.23</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Gradient boosting</td>
+<td style="text-align: right;">3.57</td>
+<td style="text-align: right;">4.91</td>
+<td style="text-align: right;">6.17</td>
+<td style="text-align: right;">5.92</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Seasonal naive</td>
+<td style="text-align: right;">6.07</td>
+<td style="text-align: right;">6.07</td>
+<td style="text-align: right;">6.07</td>
+<td style="text-align: right;">6.07</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Climatology</td>
+<td style="text-align: right;">6.80</td>
+<td style="text-align: right;">6.80</td>
+<td style="text-align: right;">6.80</td>
+<td style="text-align: right;">6.80</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><strong>SARIMAX was the most accurate model at every horizon</strong>: on average 3.1 percentage points out one week ahead, rising to 4.6 four weeks ahead. The selected model used a 52-week cycle with 4 Fourier pairs, and ARIMA order (2, 0, 0).</p>
+<p>The baselines tell most of the story:</p>
+<ul>
+<li><strong>Persistence is hard to beat.</strong> Simply carrying the latest week forward was only a little worse (3.5 one week ahead, 5.2 four weeks ahead). Positivity changes gradually from week to week, so the latest value holds most of the information for the next few weeks. SARIMAX’s advantage comes from adding the seasonal shape: it knows a rise in May usually continues.</li>
+<li><strong>Last year is a poor guide.</strong> Same week last year (6.1) and the long-run average for the week (6.8) were the least accurate. South African seasons vary too much in size and timing: 2024 peaked at 41.1%, 2025 at 23.6% and 2026 at 36.8%.</li>
+<li><strong>Gradient boosting didn’t earn its complexity.</strong> It came close to persistence one week ahead (3.6) but fell behind at longer horizons (5.9 at four weeks). With 13 usable training seasons it has few examples of each part of the season to learn from, and tree models can’t extrapolate beyond the values they were trained on.</li>
+</ul>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(<span class="fu">mutate</span>(mae, <span class="at">model =</span> <span class="fu">factor</span>(model, <span class="at">levels =</span> order_models)),</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>       <span class="fu">aes</span>(h, err, <span class="at">colour =</span> model, <span class="at">linetype =</span> model, <span class="at">shape =</span> model)) <span class="sc">+</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="fl">0.7</span>) <span class="sc">+</span> <span class="fu">geom_point</span>(<span class="at">size =</span> <span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(TEAL, <span class="st">"black"</span>, ORANGE, GREY, GREY)) <span class="sc">+</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_linetype_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"solid"</span>, <span class="st">"dashed"</span>, <span class="st">"solid"</span>, <span class="st">"dotted"</span>, <span class="st">"dotdash"</span>)) <span class="sc">+</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="cn">NA</span>)) <span class="sc">+</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Weeks ahead"</span>, <span class="at">y =</span> <span class="st">"MAE (percentage points)"</span>, <span class="at">colour =</span> <span class="cn">NULL</span>, <span class="at">linetype =</span> <span class="cn">NULL</span>, <span class="at">shape =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">guides</span>(<span class="at">colour =</span> <span class="fu">guide_legend</span>(<span class="at">nrow =</span> <span class="dv">2</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div id="fig-mae" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-mae-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-mae-1.png" class="img-fluid figure-img" width="624">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-mae-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;2: Forecast error by horizon. The two seasonal baselines don’t change with the horizon, because they don’t use recent weeks.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<section id="the-two-test-seasons" class="level3">
+<h3 class="anchored" data-anchor-id="the-two-test-seasons">The two test seasons</h3>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>fc <span class="sc">|&gt;</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(model <span class="sc">==</span> <span class="st">"SARIMAX"</span>, h <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">4</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">panel =</span> <span class="fu">if_else</span>(h <span class="sc">==</span> <span class="dv">1</span>, <span class="st">"1 week ahead"</span>, <span class="st">"4 weeks ahead"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(target)) <span class="sc">+</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_ribbon</span>(<span class="fu">aes</span>(<span class="at">ymin =</span> lo, <span class="at">ymax =</span> hi), <span class="at">fill =</span> TEAL, <span class="at">alpha =</span> <span class="fl">0.18</span>) <span class="sc">+</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="fu">aes</span>(<span class="at">y =</span> pred, <span class="at">colour =</span> <span class="st">"forecast"</span>), <span class="at">linewidth =</span> <span class="fl">0.7</span>) <span class="sc">+</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="fu">aes</span>(<span class="at">y =</span> actual, <span class="at">colour =</span> <span class="st">"observed"</span>), <span class="at">size =</span> <span class="fl">0.9</span>) <span class="sc">+</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span>panel, <span class="at">ncol =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="at">forecast =</span> TEAL, <span class="at">observed =</span> <span class="st">"black"</span>)) <span class="sc">+</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_date</span>(<span class="at">date_labels =</span> <span class="st">"%b %Y"</span>) <span class="sc">+</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"% positive"</span>, <span class="at">colour =</span> <span class="cn">NULL</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div class="cell-output-display">
+<div id="fig-forecasts" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-forecasts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="index_files/figure-html/fig-forecasts-1.png" class="img-fluid figure-img" width="864">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-forecasts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;3: SARIMAX forecasts for the test weeks against what was observed, made one week ahead (top) and four weeks ahead (bottom). The band is the 80% prediction interval.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<p>One week ahead, the forecasts track the observed values closely through both seasons. Four weeks ahead, they lag: the forecast catches the rise and the fall later than they happen, and its interval widens to match. That’s the limit of a model that learns from the recent past: a turn in the season shows in the forecasts only after it starts to show in the data.</p>
+<p>The intervals are useful as well as the central forecast. An 80% interval should contain the observed value 80% of the time, and across the four horizons it did so 82% to 86% of the time, so the stated uncertainty can be taken at face value. Errors are larger during the season itself (ISO weeks 14 to 40), where SARIMAX averaged 3.3 points one week ahead and 5.3 four weeks ahead, because that’s when the values are high and moving.</p>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>observed <span class="ot">&lt;-</span> series <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(year <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">2025</span>, <span class="dv">2026</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(<span class="at">Season =</span> year) <span class="sc">|&gt;</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">Series =</span> <span class="st">"Observed"</span>, <span class="st">`</span><span class="at">Peak week</span><span class="st">`</span> <span class="ot">=</span> iso_wk[<span class="fu">which.max</span>(pct)], <span class="at">peak =</span> <span class="fu">max</span>(pct, <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>forecast <span class="ot">&lt;-</span> fc <span class="sc">|&gt;</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(model <span class="sc">==</span> <span class="st">"SARIMAX"</span>, h <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">4</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(<span class="at">Season =</span> <span class="fu">year</span>(target), h) <span class="sc">|&gt;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="st">`</span><span class="at">Peak week</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">isoweek</span>(target[<span class="fu">which.max</span>(pred)]), <span class="at">peak =</span> <span class="fu">max</span>(pred), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">Series =</span> <span class="fu">paste</span>(<span class="st">"SARIMAX,"</span>, h, <span class="fu">if_else</span>(h <span class="sc">==</span> <span class="dv">1</span>, <span class="st">"week ahead"</span>, <span class="st">"weeks ahead"</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span>h)</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(observed, forecast) <span class="sc">|&gt;</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(Season, Series <span class="sc">!=</span> <span class="st">"Observed"</span>, Series) <span class="sc">|&gt;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="st">`</span><span class="at">Peak (% positive)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.1f"</span>, peak)) <span class="sc">|&gt;</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(<span class="sc">-</span>peak) <span class="sc">|&gt;</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">kable</span>(<span class="at">align =</span> <span class="st">"llrr"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<div id="tbl-peaks" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-peaks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3: The peak of each test season, observed and as forecast by SARIMAX. Week numbers are ISO weeks.
+</figcaption>
+<div aria-describedby="tbl-peaks-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Season</th>
+<th style="text-align: left;">Series</th>
+<th style="text-align: right;">Peak week</th>
+<th style="text-align: right;">Peak (% positive)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">2025</td>
+<td style="text-align: left;">Observed</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">23.6</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2025</td>
+<td style="text-align: left;">SARIMAX, 1 week ahead</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">26.2</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">2025</td>
+<td style="text-align: left;">SARIMAX, 4 weeks ahead</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">29.4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2026</td>
+<td style="text-align: left;">Observed</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">36.8</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">2026</td>
+<td style="text-align: left;">SARIMAX, 1 week ahead</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">32.5</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2026</td>
+<td style="text-align: left;">SARIMAX, 4 weeks ahead</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">36.8</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p>The peaks tell a similar story. One week ahead, SARIMAX put the peak in week 21 for 2025 (observed: week 23) and week 24 for 2026 (observed: week 23). Four weeks ahead it overestimated the smaller 2025 season (29.4% against 23.6%) and placed the 2026 peak in week 22: useful as a warning that the season is building, less so for its exact height.</p>
+</section>
+</section>
+<section id="how-this-connects-to-my-other-work" class="level2">
+<h2 class="anchored" data-anchor-id="how-this-connects-to-my-other-work">How this connects to my other work</h2>
+<p><strong>Biology.</strong> Every value in this series starts as a specimen in a laboratory. Before moving into data, I spent years in diagnostic and research immunology labs, starting at the NHLS, so the questions here are familiar ones: how many specimens were tested, at which sites, and what changed in how they were collected. The jump in specimens per week when the sentinel sites took over in 2022 is that kind of change. It’s in the data, not in the virus, and it only shows up if you look for it. My <a href="../../projects/tb-bal-cytokines/index.html">TB projects</a> and <a href="../../projects/wgs-variant-calling-pipeline/index.html">variant-calling pipeline</a> start from the same kind of clinical and laboratory data.</p>
+<p><strong>Finance.</strong> The methods are the same ones a lender uses. My <a href="../../projects/credit-scorecard/index.html">credit risk scorecard</a> was tested the same way: fitted on older data and scored on later months it had never seen, against simple baselines. Both projects watch for the same problem, a population that changes under the model: there it was the applicant mix, measured by the population stability index; here it’s the switch to sentinel sites and the earlier seasons. And both need honest uncertainty: a risk band’s expected default rate and an 80% forecast interval are only useful if they hold up when checked.</p>
+</section>
+<section id="what-i-learned" class="level2">
+<h2 class="anchored" data-anchor-id="what-i-learned">What I learned</h2>
+<ul>
+<li><strong>Understand the series before modelling it.</strong> The source change, the COVID-19 years and the blank zeros were each a line or two of code to handle, but each would have quietly distorted the results if missed.</li>
+<li><strong>Baselines set the bar.</strong> A model is only worth its complexity if it beats persistence and last year’s values. Here the gain over persistence was real but modest, and that’s worth reporting rather than hiding.</li>
+<li><strong>Test the way the forecast would be used.</strong> Fitting on earlier years and forecasting every test week from the data available at the time gives an error that means something.</li>
+<li><strong>Simpler can be better.</strong> With 13 seasons of weekly data, a classical time-series model with a clear seasonal structure did better than gradient boosting.</li>
+<li><strong>Use each language for what it does well.</strong> R for importing, cleaning and plotting; Python for the models, with reticulate passing the data between them in one document.</li>
+</ul>
+</section>
+<section id="limitations-and-next-steps" class="level2">
+<h2 class="anchored" data-anchor-id="limitations-and-next-steps">Limitations and next steps</h2>
+<ul>
+<li><strong>One country, one measure.</strong> Positivity reflects which patients were tested as well as how much flu was circulating. Adding RSV, which FluNet also reports for South Africa from 2016, would test whether the approach carries over to another virus.</li>
+<li><strong>Fixed parameters.</strong> Both models were fitted once, on data to the end of 2024. Refitting each week, or each season, might help in later years.</li>
+<li><strong>Early-warning features.</strong> The four-week forecasts lag the turns in the season. Data from countries whose seasons come earlier, or the subtype mix at the start of a season, might help.</li>
+<li><strong>Recent weeks are provisional.</strong> Surveillance data is revised as late results come in, so the last few weeks of the download may change.</li>
+<li><strong>Season timing.</strong> The 52-week cycle fits partly because recent seasons peaked earlier. If that changes, the model needs refitting; comparing the two cycle lengths again each season would show when.</li>
+</ul>
+</section>
+<section id="data-and-reproducing-this-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="data-and-reproducing-this-analysis">Data and reproducing this analysis</h2>
+<p><strong>Data:</strong> World Health Organization, <em>FluNet: Global Influenza Surveillance and Response System (GISRS) virological data</em>, 2026, accessed 1 December 2026 <span class="citation" data-cites="who_flunet">(<a href="#ref-who_flunet" role="doc-biblioref">World Health Organization, 2026a</a>)</span>. The South African data was reported to FluNet by South Africa; I’m grateful to the laboratories and surveillance sites that collect it. Used under WHO’s terms for its datasets <span class="citation" data-cites="who_terms">(<a href="#ref-who_terms" role="doc-biblioref">World Health Organization, 2026b</a>)</span>; the analysis and any errors in it are my own.</p>
+<p>The data isn’t stored with this project. To reproduce the analysis, render this page’s <code>index.qmd</code> with Quarto: the import step downloads South Africa’s rows from WHO’s FluMart API the first time it runs and saves them as <code>data/flunet_zaf.csv</code>:</p>
+<pre class="text"><code>https://xmart-api-public.who.int/FLUMART/VIW_FNT?$format=csv&amp;$filter=COUNTRY_CODE eq 'ZAF'</code></pre>
+<p>To explore the data yourself, every country’s data and the field definitions can be downloaded from the <a href="https://www.who.int/tools/flunet">FluNet page</a>. The analysis stops at the week starting 16 November 2026, so weeks added later don’t change it. WHO can revise earlier weeks as late results arrive, though, so a fresh download may differ slightly from the one used here.</p>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body" role="list">
+<div id="ref-hyndman2021" class="csl-entry" role="listitem">
+Hyndman, R.J. and Athanasopoulos, G., 2021. <em>Forecasting: Principles and practice</em>. 3rd ed. [online] Melbourne: OTexts. Available at: &lt;<a href="https://otexts.com/fpp3/">https://otexts.com/fpp3/</a>&gt;.
+</div>
+<div id="ref-pedregosa2011" class="csl-entry" role="listitem">
+Pedregosa, F., Varoquaux, G., Gramfort, A., Michel, V., Thirion, B., Grisel, O., Blondel, M., Prettenhofer, P., Weiss, R., Dubourg, V., Vanderplas, J., Passos, A., Cournapeau, D., Brucher, M., Perrot, M. and Duchesnay, É., 2011. Scikit-learn: Machine learning in <span>Python</span>. <em>Journal of Machine Learning Research</em>, 12, pp.2825–2830.
+</div>
+<div id="ref-seabold2010" class="csl-entry" role="listitem">
+Seabold, S. and Perktold, J., 2010. Statsmodels: Econometric and statistical modeling with <span>Python</span>. In: <em>Proceedings of the 9th python in science conference</em>. pp.92–96. https://doi.org/<a href="https://doi.org/10.25080/Majora-92bf1922-011">10.25080/Majora-92bf1922-011</a>.
+</div>
+<div id="ref-who_flunet" class="csl-entry" role="listitem">
+World Health Organization, 2026a. <em><span>FluNet</span>: Global influenza surveillance and response system (<span>GISRS</span>) virological data</em>. Available at: &lt;<a href="https://www.who.int/tools/flunet">https://www.who.int/tools/flunet</a>&gt; [Accessed 1 December 2026].
+</div>
+<div id="ref-who_terms" class="csl-entry" role="listitem">
+World Health Organization, 2026b. <em>Terms and conditions of use for <span>WHO</span> data compilations, aggregations, evaluations and analyses</em>. Available at: &lt;<a href="https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions">https://www.who.int/about/policies/publishing/data-policy/terms-and-conditions</a>&gt; [Accessed 1 December 2026].
+</div>
+</div>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/devonallies\.co\.za\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
