@@ -16,6 +16,7 @@ The site has five sections:
 
 | Project | Year | Focus | Tools | Code |
 |---|---|---|---|---|
+| [Serverless AWS Pipeline for WHO FluNet Data](https://devonallies.co.za/projects/aws-flunet-pipeline/) | 2026 | Weekly scheduled ingest of WHO FluNet data into S3, queried with Athena, with least-privilege IAM and data-quality profiling | AWS (EventBridge, Lambda, S3, Athena, IAM), Python, SQL | [repo](https://github.com/DevonAllies/aws-flunet-pipeline) |
 | [Forecasting Influenza in South Africa](https://devonallies.co.za/projects/za-influenza-forecasting/) | 2026 | Weekly influenza test positivity forecast 1–4 weeks ahead from WHO FluNet data, tested on two unseen seasons | R (cleaning, figures), Python (statsmodels, scikit-learn), reticulate | in this repo |
 | [Credit Risk Scorecard: Deployed and Monitored](https://devonallies.co.za/projects/credit-scorecard/) | 2026 | WoE scorecard deployed as a monthly Databricks job with PSI monitoring and a Power BI dashboard | Databricks, PySpark, MLflow, Spark SQL, Power BI | [repo](https://github.com/DevonAllies/credit-pipeline-databricks) |
 | [Credit Risk Pipeline on Databricks](https://devonallies.co.za/projects/credit-risk-pipeline/) | 2026 | Bronze/silver/gold lakehouse and default prediction for a simulated lender | Databricks, PySpark, MLflow, scikit-learn | [repo](https://github.com/DevonAllies/credit-pipeline-databricks) |

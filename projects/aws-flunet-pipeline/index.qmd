@@ -1,0 +1,291 @@
+---
+title: "Serverless AWS Pipeline for WHO FluNet Data"
+subtitle: >-
+  South Africa's weekly influenza surveillance, collected every
+  Monday and queryable in SQL, for a fraction of a cent
+description: >-
+  A serverless AWS pipeline that downloads South Africa's weekly
+  influenza data from WHO FluNet every Monday with Lambda and
+  EventBridge, keeps dated snapshots in S3 and queries them with
+  Athena, with least-privilege IAM and data-quality profiling.
+categories:
+  - AWS
+  - Data engineering
+  - SQL
+  - Public health
+author: Devon-Lee Allies
+date: 2026-12-01
+image: images/thumbnail.jpg
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+format:
+  html:
+    toc: true
+    toc-depth: 2
+---
+
+::: {.callout-note}
+## At a glance
+
+- **What it does:** every Monday at 08:00 SAST, downloads South
+  Africa's weekly influenza surveillance data from WHO FluNet
+  [@who_flunet], stores it as a dated snapshot in S3 and makes it
+  queryable in SQL
+- **Built with:** EventBridge, Lambda (Python, arm64), S3, Athena
+  and IAM, in the AWS console (region eu-north-1)
+- **Security:** the function can only add files to one folder in
+  one bucket; nothing else
+- **Cost:** within Lambda's free tier, with guard rails: a
+  zero-spend budget alert and a per-query scan limit in Athena
+- **Data quality:** profiling the first snapshot found a change of
+  surveillance method in 2022, 44 broken rows from line breaks in
+  comments, and early years that shouldn't be analysed
+- **Feeds:** the same data as my
+  [influenza forecasting project](../za-influenza-forecasting/index.qmd)
+:::
+
+[View the code on GitHub](https://github.com/DevonAllies/aws-flunet-pipeline){.btn .btn-primary}
+[See the forecasting project](../za-influenza-forecasting/index.qmd){.btn .btn-outline-primary}
+
+## Why I built this
+
+My [influenza forecasting project](../za-influenza-forecasting/index.qmd)
+downloads WHO's FluNet data once, when the page renders. That's
+fine for an analysis, but surveillance data arrives every week, and
+WHO revises past weeks as late results come in. A forecast that
+stays useful needs the data collected on a schedule, kept, and easy
+to query.
+
+I also wanted to build something on AWS from first principles:
+choosing each service, setting the permissions myself, and knowing
+what it costs. The pipeline is small on purpose. Every part of it
+is something a larger data platform has too: a scheduled ingest, a
+raw data lake, a schema on top of files, typed views and
+least-privilege access.
+
+## Architecture
+
+```{mermaid}
+flowchart LR
+    E[EventBridge<br/>every Monday] --> L[Lambda<br/>flunet-ingest]
+    W[WHO FluNet<br/>API] --> L
+    L --> S[S3<br/>dated raw<br/>snapshots]
+    S --> A[Athena<br/>raw table<br/>+ 2 views]
+```
+
+| Part | What it does |
+|---|---|
+| **EventBridge** | The rule `flunet-weekly` runs `cron(0 6 ? * MON *)`: 06:00 UTC, which is 08:00 in South Africa, every Monday |
+| **Lambda** | `flunet-ingest` (Python, arm64, 256 MB, 1-minute timeout) downloads the CSV from WHO's FluMart API and writes it to S3 |
+| **S3** | Each run is saved as `raw/ingest_date=YYYY-MM-DD/flunet_zaf.csv`, so every week's download is kept |
+| **Athena** | The database `flunet` has a raw table over the files and two views on top of it |
+
+The function itself is short. It uses only Python's standard library
+and boto3, so it needs no packaging:
+
+```python
+today = datetime.date.today().isoformat()
+key = (
+    f"raw/ingest_date={today}/"
+    "flunet_zaf.csv"
+)
+s3.put_object(
+    Bucket=BUCKET,
+    Key=key,
+    Body=body,
+    ContentType="text/csv",
+)
+```
+
+Three design choices shape the rest:
+
+- **An all-string raw table, then typed views.** The raw table keeps
+  every column as text, exactly as WHO sends it, so an unexpected
+  value can't make a load fail. The views convert types with
+  `TRY_CAST`, which turns a bad value into NULL instead of an
+  error.
+- **Partition projection.** Athena works out the `ingest_date`
+  partitions from the table's settings, so each Monday's folder can
+  be queried as soon as it lands, without a crawler or a manual
+  repair step.
+- **Keep every snapshot, read only the latest.** Each run stores
+  the full series, so if WHO revises a past week, both versions are
+  kept. `vw_weekly` reads only the newest snapshot, so no week is
+  counted twice:
+
+```sql
+WITH latest AS (
+  SELECT MAX(ingest_date) AS d
+  FROM flunet.raw_flunet
+)
+...
+FROM flunet.raw_flunet AS r
+JOIN latest AS l
+  ON r.ingest_date = l.d
+```
+
+## Security and cost
+
+**Least privilege.** The function's execution role has two
+policies: AWS's managed `AWSLambdaBasicExecutionRole`, so it can
+write logs, and one inline policy I wrote:
+
+```json
+{
+  "Effect": "Allow",
+  "Action": "s3:PutObject",
+  "Resource":
+    "arn:aws:s3:::devon-flunet-datalake-7342/raw/*"
+}
+```
+
+It can add files to the `raw/` folder of one bucket, and nothing
+else: it can't read, list or delete anything. When I first set the
+role up it also had the broad `PowerUserAccess` policy, which would
+have let the function reach almost any service in the account. I
+removed it once the function worked. If the code ever had a bug, or
+the function were misused, the damage would stop at that one folder.
+
+**Cost.** The first run took about 0.1 seconds and used 100 MB of
+its 256 MB. Four or five runs a month sit far inside Lambda's free
+tier of one million requests and 400,000 GB-seconds a month
+[@aws_lambda_pricing]. Each snapshot is about 0.25 MB; S3 has no
+always-free allowance [@aws_s3_pricing], but at this size storage
+costs a fraction of a cent a month. Athena queries scan 0.2–0.5 MB,
+and Athena bills $5 per TB scanned with a 10 MB minimum per query
+[@aws_athena_pricing], so a query costs about $0.00005.
+
+Cheap isn't the same as safe, so I added two guard rails: a
+zero-spend budget that alerts me if any charge appears, and a 100 MB
+limit on how much data any one Athena query may scan.
+
+## Data quality
+
+Before trusting the views, I profiled the first snapshot
+(1 December 2026: 1,397 rows in the raw table).
+
+**One series, with a change of method in 2022.** Every week appears
+exactly once, but the surveillance source changes:
+
+| `origin_source` | First week | Last week | Weeks |
+|---|---|---|---:|
+| `NOTDEFINED` | 20 January 1997 | 27 December 2021 | 1,098 |
+| `SENTINEL` | 3 January 2022 | 16 November 2026 | 255 |
+
+: Surveillance source of each week in the first snapshot {#tbl-source}
+
+The two periods don't overlap, so together they form one continuous
+series. But from 2022 the data comes only from sentinel sites, a
+change of method worth keeping in mind when comparing years.
+
+**44 rows with no date or counts.** WHO's file has 1,353 weekly
+records, yet the table has 1,397 rows. The extra 44 come from 12
+weekly report comments that contain line breaks: Athena's CSV reader
+starts a new row at each line break, even inside quotes, so the rest
+of each comment becomes rows of its own. `vw_weekly` filters them
+out. The 12 affected weeks keep their dates and counts, because the
+comment column comes after the counts; only the comment and the
+columns after it are cut short. The function's log line says 1,397
+rows for the same reason: it counts lines, not records.
+
+**Blank totals in weeks with no flu.** The all-influenza total is
+blank in 375 of the 1,353 weeks. I checked every one: none had any
+positives, so the season totals are right. But in those weeks
+`vw_weekly` shows positivity as NULL rather than 0.
+
+**Early years that can't be trusted.** 1997 reports 130 positives
+from 123 specimens, which is impossible; 1998 has no specimen counts
+at all; before about 2005 most years report only 17 to 38 weeks; and
+testing volume rises sharply in 2009. Any analysis of this series
+should start in 2009 or 2010, as my forecasting project does.
+
+## What the seasons show
+
+`vw_season_summary` gives one row per ISO year: the first week with
+at least 10% positivity (onset), the week of highest positivity
+(peak), and totals. Weeks with fewer than 20 specimens are left out
+of the onset and peak.
+
+| Year | Onset week | Peak week | Peak positivity | Positives | Specimens | Weeks |
+|---|---|---|---:|---:|---:|---:|
+| 2018 | 23 Apr | 11 Jun | 37.4% | 1,160 | 7,385 | 52 |
+| 2019 | 22 Apr | 10 Jun | 52.8% | 1,164 | 7,509 | 52 |
+| 2020 | 3 Feb | 10 Feb | 16.8% | 157 | 6,279 | 53 |
+| 2021 | 20 Sep | 22 Nov | 25.1% | 413 | 8,494 | 52 |
+| 2022 | 9 May | 1 Aug | 36.4% | 1,171 | 10,602 | 52 |
+| 2023 | 24 Apr | 29 May | 46.1% | 1,024 | 10,633 | 52 |
+| 2024 | 22 Apr | 27 May | 41.1% | 1,000 | 7,680 | 52 |
+| 2025 | 31 Mar | 2 Jun | 23.6% | 661 | 7,483 | 52 |
+| 2026 | 23 Feb | 1 Jun | 36.8% | 1,059 | 6,945 | 47 |
+
+: Recent seasons from `vw_season_summary`. Weeks start on Mondays; 2026 runs to the week of 16 November. {#tbl-seasons}
+
+- **Timing:** in a typical year, positivity passes 10% in late April
+  or May and peaks between late May and August.
+- **Earlier peaks recently:** 2023, 2024 and 2025 peaked in late May
+  or early June. From 2010 to 2017, peaks ranged from early June to
+  late August.
+- **The pandemic years:** 2020 peaked in February, then positives
+  almost stopped during the COVID-19 pandemic: 157 for the whole
+  year. 2021 had a late season, from September to November.
+- **2009**, the year of the H1N1 pandemic, had the most positives in
+  the series: 2,432.
+
+The 10% onset rule is a simple rule of thumb, not the method South
+Africa's National Institute for Communicable Diseases (NICD) uses:
+NICD sets its epidemic thresholds with the Moving Epidemic Method
+[@nicd2025; @vega2013], which learns them from past seasons. The
+simple rule is easy to fool by a single week. In 2011, one week at
+11.8% dates the onset to 3 January, although positivity then stayed
+below 5% for weeks. In 2026, one week at 10.4% on 23 February puts
+the onset two weeks before the sustained rise from 9 March. The
+early 2025 onset, 31 March, is real: positivity stayed above 10%
+from then on.
+
+## What I learned
+
+- **Least privilege takes deliberate work.** A broad policy makes a
+  first test run easy, which is exactly why it has to be replaced
+  with one that grants only what the function needs.
+- **Profile the data before building on it.** Tracing the 44 broken
+  rows back to line breaks in a comment column explained them,
+  showed that no counts were lost, and pointed to the right filter.
+- **Know what each layer costs.** Athena's 10 MB minimum per query
+  means a 0.3 MB scan is billed as 10 MB. Irrelevant here, but
+  exactly the kind of detail that matters at scale.
+- **Keep raw data raw.** Storing the strings exactly as received,
+  and typing them in views, meant every data problem above could be
+  fixed in SQL without re-downloading anything.
+
+## Next steps
+
+- **Connect the forecasting model to `vw_weekly`,** so the forecasts
+  update each Monday from the latest snapshot instead of a one-off
+  download.
+- **Add data-quality checks in the Lambda:** count records with a
+  CSV parser rather than lines, check the expected columns are
+  present, and remove line breaks inside fields before writing, so
+  the raw table has one row per week.
+- **Alert on failures with CloudWatch,** so a failed Monday run (for
+  example, if WHO's API is down) sends an email instead of passing
+  unnoticed.
+- **Treat blank totals as zero** where specimens were tested, using
+  `COALESCE` in `vw_weekly`.
+
+The first scheduled run is on Monday 7 December 2026. The one
+snapshot so far comes from a manual test run, so the history of
+weekly snapshots starts then.
+
+## Data and acknowledgement
+
+Data: World Health Organization, *FluNet: Global Influenza
+Surveillance and Response System (GISRS) virological data*, 2026,
+accessed 1 December 2026, through WHO's FluMart API [@who_flunet].
+The South African data is reported to FluNet by South Africa. Used
+under WHO's terms for its datasets [@who_terms]. The data isn't
+stored in the GitHub repository.
+
+## References
+
+::: {#refs}
+:::

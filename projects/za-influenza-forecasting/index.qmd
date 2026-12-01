@@ -423,6 +423,7 @@ The peaks tell a similar story. One week ahead, SARIMAX put the peak in week `r 
 - **One country, one measure.** Positivity reflects which patients were tested as well as how much flu was circulating. Adding RSV, which FluNet also reports for South Africa from 2016, would test whether the approach carries over to another virus.
 - **Fixed parameters.** Both models were fitted once, on data to the end of 2024. Refitting each week, or each season, might help in later years.
 - **Early-warning features.** The four-week forecasts lag the turns in the season. Data from countries whose seasons come earlier, or the subtype mix at the start of a season, might help.
+- **Weekly updates.** My [serverless AWS pipeline](../aws-flunet-pipeline/index.qmd) now collects this same FluNet data every Monday into S3 and Athena. Connecting the models to it would keep the forecasts current without a manual download.
 - **Recent weeks are provisional.** Surveillance data is revised as late results come in, so the last few weeks of the download may change.
 - **Season timing.** The 52-week cycle fits partly because recent seasons peaked earlier. If that changes, the model needs refitting; comparing the two cycle lengths again each season would show when.
 

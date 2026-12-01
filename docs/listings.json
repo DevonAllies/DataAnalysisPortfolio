@@ -2,6 +2,7 @@
   {
     "listing": "/projects.html",
     "items": [
+      "/projects/aws-flunet-pipeline/index.html",
       "/projects/credit-scorecard/index.html",
       "/projects/za-influenza-forecasting/index.html",
       "/projects/credit-risk-pipeline/index.html",
