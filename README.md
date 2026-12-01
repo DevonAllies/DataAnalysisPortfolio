@@ -16,9 +16,10 @@ The site has five sections:
 
 | Project | Year | Focus | Tools | Code |
 |---|---|---|---|---|
+| [Forecasting Influenza in South Africa](https://devonallies.co.za/projects/za-influenza-forecasting/) | 2026 | Weekly influenza test positivity forecast 1–4 weeks ahead from WHO FluNet data, tested on two unseen seasons | R (cleaning, figures), Python (statsmodels, scikit-learn), reticulate | in this repo |
+| [Credit Risk Scorecard: Deployed and Monitored](https://devonallies.co.za/projects/credit-scorecard/) | 2026 | WoE scorecard deployed as a monthly Databricks job with PSI monitoring and a Power BI dashboard | Databricks, PySpark, MLflow, Spark SQL, Power BI | [repo](https://github.com/DevonAllies/credit-pipeline-databricks) |
 | [Credit Risk Pipeline on Databricks](https://devonallies.co.za/projects/credit-risk-pipeline/) | 2026 | Bronze/silver/gold lakehouse and default prediction for a simulated lender | Databricks, PySpark, MLflow, scikit-learn | [repo](https://github.com/DevonAllies/credit-pipeline-databricks) |
 | [Databricks Data Pipeline: Simulated BAL Study](https://devonallies.co.za/projects/bal-databricks-pipeline/) | 2026 | Delta table pipeline and MLflow-tracked models on simulated clinical data | Databricks, PySpark, MLflow | [repo](https://github.com/DevonAllies/MLops_bal_pipeline) |
-| [Compartmental TB Diagnostics: A Simulated BAL Cytokine Cohort](https://devonallies.co.za/projects/tb-bal-cytokines/) | 2026 | Cytokine profiles for TB diagnosis in a simulated BAL cohort | R, gtsummary, factoextra | in this repo |
 | [Differential Expression Analysis of Chromosome X RNA-seq Data](https://devonallies.co.za/projects/chrx-rnaseq/) | 2026 | Sex-based differential expression on chromosome X | Nextflow, HISAT2, StringTie, R (Ballgown) | [pipeline](https://github.com/DevonAllies/rnaseq_pipeline); analysis in this repo |
 | [Global Tuberculosis Trends, 2000–2024](https://devonallies.co.za/projects/tb-global-trends/) | 2026 | Exploratory analysis and forecasting of global TB indicators | Python, pandas, scikit-learn, statsmodels | in this repo |
 | [Using R and Python Together in Data Science](https://devonallies.co.za/projects/r-python-workflow/) | 2026 | A cross-language PCA workflow on gene expression data | R, Python, reticulate, scikit-learn | in this repo |

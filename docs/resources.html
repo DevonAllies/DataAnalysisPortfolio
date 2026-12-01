@@ -347,6 +347,7 @@ ul.task-list li input[type="checkbox"] {
   <li><a href="#command-line-and-linux" id="toc-command-line-and-linux" class="nav-link" data-scroll-target="#command-line-and-linux">Command line and Linux</a></li>
   <li><a href="#free-courses" id="toc-free-courses" class="nav-link" data-scroll-target="#free-courses">Free courses</a></li>
   <li><a href="#bioinformatics" id="toc-bioinformatics" class="nav-link" data-scroll-target="#bioinformatics">Bioinformatics</a></li>
+  <li><a href="#command-line-bioinformatics-tools" id="toc-command-line-bioinformatics-tools" class="nav-link" data-scroll-target="#command-line-bioinformatics-tools">Command-line bioinformatics tools</a></li>
   </ul>
 </nav>
 </nav>
@@ -460,7 +461,7 @@ R for Data Science, ggplot2, OpenIntro statistics, machine learning, SHAP and mo
 <h3 class="pub-title anchored" data-anchor-id="an-introduction-to-statistical-learning-with-applications-in-python"><a href="https://www.statlearning.com/">An Introduction to Statistical Learning, with Applications in Python</a></h3>
 <p><span class="pub-meta">Gareth James, Daniela Witten, Trevor Hastie, Robert Tibshirani and Jonathan Taylor</span></p>
 <p>The standard introduction to machine learning: regression, classification, resampling, trees and boosting, with Python labs. The PDF is free on the book’s site.</p>
-<p>Goes with: the classifier planned for the <a href="./projects/tb-bal-cytokines/index.html">TB BAL cytokines project</a></p>
+<p>Goes with: the machine learning tutorial planned for the <a href="./tutorials.html#data-science">Data science track</a></p>
 </section>
 </div>
 <div class="g-col-12 g-col-md-6 pub-card">
@@ -469,7 +470,7 @@ R for Data Science, ggplot2, OpenIntro statistics, machine learning, SHAP and mo
 <h3 class="pub-title anchored" data-anchor-id="interpretable-machine-learning"><a href="https://christophm.github.io/interpretable-ml-book/">Interpretable Machine Learning</a></h3>
 <p><span class="pub-meta">Christoph Molnar</span></p>
 <p>How to explain what a model has learnt, including clear chapters on Shapley values and SHAP, permutation importance and partial dependence.</p>
-<p>Goes with: the classifier planned for the <a href="./projects/tb-bal-cytokines/index.html">TB BAL cytokines project</a></p>
+<p>Goes with: the machine learning tutorial planned for the <a href="./tutorials.html#data-science">Data science track</a></p>
 </section>
 </div>
 <div class="g-col-12 g-col-md-6 pub-card">
@@ -729,6 +730,77 @@ Bioconductor, Nextflow, nf-core, Bioconda, GATK and Galaxy training
 <section id="galaxy-training-network" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
 <h3 class="resource-title anchored" data-anchor-id="galaxy-training-network"><a href="https://training.galaxyproject.org/">Galaxy Training Network</a></h3>
 <p>Free hands-on tutorials across genomics and bioinformatics</p>
+</section>
+</div>
+</details>
+</section>
+<section id="command-line-bioinformatics-tools" class="level2">
+<h2 class="anchored" data-anchor-id="command-line-bioinformatics-tools">Command-line bioinformatics tools</h2>
+<details class="pub-group">
+<summary>
+EDirect, ENA, SAMtools, IGV, FastQC, MultiQC, fastp, BWA, Bowtie2, minimap2 and the other tools from the command-line tutorials
+</summary>
+<p>Each tool’s own documentation, with the part of <a href="./tutorials.html#bioinformatics-on-the-command-line">Bioinformatics on the command line</a> that uses it.</p>
+<div class="grid resource-grid">
+<section id="edirect-entrez-direct" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="edirect-entrez-direct"><a href="https://www.ncbi.nlm.nih.gov/books/NBK179288/">EDirect (Entrez Direct)</a></h3>
+<p>Search and download NCBI’s databases from the terminal with <code>esearch</code> and <code>efetch</code>. Used in <a href="./tutorials/command-line/finding-and-downloading-public-data/index.html">Part 2</a></p>
+</section>
+<section id="ena-documentation" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="ena-documentation"><a href="https://ena-docs.readthedocs.io/en/latest/">ENA documentation</a></h3>
+<p>The European Nucleotide Archive’s guides to finding, browsing and downloading sequencing runs. Used in <a href="./tutorials/command-line/finding-and-downloading-public-data/index.html">Part 2</a></p>
+</section>
+<section id="seqkit" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="seqkit"><a href="https://bioinf.shenwei.me/seqkit/">SeqKit</a></h3>
+<p>Fast statistics, filtering and format conversion for FASTA and FASTQ files. Used in <a href="./tutorials/command-line/bioinformatics-file-formats/index.html">Part 3</a></p>
+</section>
+<section id="samtools" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="samtools"><a href="https://www.htslib.org/doc/samtools.html">SAMtools</a></h3>
+<p>View, sort, index and summarise SAM, BAM and CRAM alignment files. Used in <a href="./tutorials/command-line/bioinformatics-file-formats/index.html">Part 3</a>, <a href="./tutorials/command-line/aligning-fastq-files-with-a-loop/index.html">Part 5</a> and <a href="./tutorials/command-line/choosing-an-aligner/index.html">Part 6</a></p>
+</section>
+<section id="bcftools" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="bcftools"><a href="https://www.htslib.org/doc/bcftools.html">BCFtools</a></h3>
+<p>View, filter and call variants in VCF and BCF files. Used in <a href="./tutorials/command-line/bioinformatics-file-formats/index.html">Part 3</a></p>
+</section>
+<section id="igv" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="igv"><a href="https://igv.org/">IGV</a></h3>
+<p>The Integrative Genomics Viewer, for looking at alignments and variants, as a desktop or web app. Used in <a href="./tutorials/command-line/bioinformatics-file-formats/index.html">Part 3</a></p>
+</section>
+<section id="fastqc" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="fastqc"><a href="https://www.bioinformatics.babraham.ac.uk/projects/fastqc/">FastQC</a></h3>
+<p>Quality-control reports for raw sequencing reads. Used in <a href="./tutorials/command-line/read-quality-control/index.html">Part 4</a></p>
+</section>
+<section id="multiqc" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="multiqc"><a href="https://docs.seqera.io/multiqc">MultiQC</a></h3>
+<p>Combines the reports from many samples and tools into one. Used in <a href="./tutorials/command-line/read-quality-control/index.html">Part 4</a></p>
+</section>
+<section id="fastp" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="fastp"><a href="https://github.com/OpenGene/fastp">fastp</a></h3>
+<p>Trims adapters and low-quality bases, with its own quality report. Used in <a href="./tutorials/command-line/read-quality-control/index.html">Part 4</a></p>
+</section>
+<section id="trimmomatic" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="trimmomatic"><a href="https://github.com/usadellab/Trimmomatic">Trimmomatic</a></h3>
+<p>A widely used read trimmer, often seen in published pipelines. Used in <a href="./tutorials/command-line/read-quality-control/index.html">Part 4</a></p>
+</section>
+<section id="bwa" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="bwa"><a href="https://github.com/lh3/bwa">BWA</a></h3>
+<p>The BWA-MEM short-read aligner, the default for many DNA pipelines. Used in <a href="./tutorials/command-line/aligning-fastq-files-with-a-loop/index.html">Part 5</a> and <a href="./tutorials/command-line/choosing-an-aligner/index.html">Part 6</a></p>
+</section>
+<section id="bowtie2" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="bowtie2"><a href="https://github.com/BenLangmead/bowtie2">Bowtie2</a></h3>
+<p>A fast, memory-efficient short-read aligner. Used in <a href="./tutorials/command-line/choosing-an-aligner/index.html">Part 6</a></p>
+</section>
+<section id="minimap2" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="minimap2"><a href="https://lh3.github.io/minimap2/minimap2.html">minimap2</a></h3>
+<p>Aligns short and long reads, and whole genomes. Used in <a href="./tutorials/command-line/choosing-an-aligner/index.html">Part 6</a></p>
+</section>
+<section id="hisat2" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="hisat2"><a href="https://daehwankimlab.github.io/hisat2/">HISAT2</a></h3>
+<p>A splice-aware aligner for RNA-seq reads. Described in <a href="./tutorials/command-line/choosing-an-aligner/index.html">Part 6</a></p>
+</section>
+<section id="star" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
+<h3 class="resource-title anchored" data-anchor-id="star"><a href="https://github.com/alexdobin/STAR">STAR</a></h3>
+<p>A fast splice-aware aligner for RNA-seq, widely used for human data. Described in <a href="./tutorials/command-line/choosing-an-aligner/index.html">Part 6</a></p>
 </section>
 </div>
 </details>

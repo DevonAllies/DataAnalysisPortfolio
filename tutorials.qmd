@@ -4,6 +4,9 @@ subtitle: "Two hands-on tracks: bioinformatics on the command line, and data sci
 description: "Practical tutorials in two tracks: bioinformatics on the command line with real public tuberculosis sequencing data (finding data, file formats, quality control, alignment), and data science in R and Python on a simulated TB study (importing, cleaning, statistics, machine learning)."
 body-classes: hide-description   # description is for search/link previews only
 image: tutorials/images/tutorial-series.jpg   # link-preview image
+aliases:   # the retired TB BAL cytokines project (December 2026); its classifier moves to the Data science machine learning tutorial
+  - projects/tb-bal-cytokines/index.html
+  - projects/tb_diagnosis/tb_diagnostics.html
 engine: knitr
 toc: true
 toc-depth: 2

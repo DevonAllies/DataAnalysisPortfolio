@@ -112,7 +112,7 @@ Goes with: the [chromosome X RNA-seq project](projects/chrx-rnaseq/index.qmd)
 
 The standard introduction to machine learning: regression, classification, resampling, trees and boosting, with Python labs. The PDF is free on the book's site.
 
-Goes with: the classifier planned for the [TB BAL cytokines project](projects/tb-bal-cytokines/index.qmd)
+Goes with: the machine learning tutorial planned for the [Data science track](tutorials.qmd#data-science)
 :::
 
 ::: {.g-col-12 .g-col-md-6 .pub-card}
@@ -124,7 +124,7 @@ Goes with: the classifier planned for the [TB BAL cytokines project](projects/tb
 
 How to explain what a model has learnt, including clear chapters on Shapley values and SHAP, permutation importance and partial dependence.
 
-Goes with: the classifier planned for the [TB BAL cytokines project](projects/tb-bal-cytokines/index.qmd)
+Goes with: the machine learning tutorial planned for the [Data science track](tutorials.qmd#data-science)
 :::
 
 ::: {.g-col-12 .g-col-md-6 .pub-card}
@@ -477,6 +477,108 @@ The Broad Institute's toolkit for variant discovery
 ### [Galaxy Training Network](https://training.galaxyproject.org/) {.resource-title}
 
 Free hands-on tutorials across genomics and bioinformatics
+:::
+
+:::
+
+</details>
+
+## Command-line bioinformatics tools
+
+<details class="pub-group">
+<summary>EDirect, ENA, SAMtools, IGV, FastQC, MultiQC, fastp, BWA, Bowtie2, minimap2 and the other tools from the command-line tutorials</summary>
+
+Each tool's own documentation, with the part of [Bioinformatics on the command line](tutorials.qmd#bioinformatics-on-the-command-line) that uses it.
+
+::: {.grid .resource-grid}
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [EDirect (Entrez Direct)](https://www.ncbi.nlm.nih.gov/books/NBK179288/) {.resource-title}
+
+Search and download NCBI's databases from the terminal with `esearch` and `efetch`. Used in [Part 2](tutorials/command-line/finding-and-downloading-public-data/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [ENA documentation](https://ena-docs.readthedocs.io/en/latest/) {.resource-title}
+
+The European Nucleotide Archive's guides to finding, browsing and downloading sequencing runs. Used in [Part 2](tutorials/command-line/finding-and-downloading-public-data/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [SeqKit](https://bioinf.shenwei.me/seqkit/) {.resource-title}
+
+Fast statistics, filtering and format conversion for FASTA and FASTQ files. Used in [Part 3](tutorials/command-line/bioinformatics-file-formats/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [SAMtools](https://www.htslib.org/doc/samtools.html) {.resource-title}
+
+View, sort, index and summarise SAM, BAM and CRAM alignment files. Used in [Part 3](tutorials/command-line/bioinformatics-file-formats/index.qmd), [Part 5](tutorials/command-line/aligning-fastq-files-with-a-loop/index.qmd) and [Part 6](tutorials/command-line/choosing-an-aligner/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [BCFtools](https://www.htslib.org/doc/bcftools.html) {.resource-title}
+
+View, filter and call variants in VCF and BCF files. Used in [Part 3](tutorials/command-line/bioinformatics-file-formats/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [IGV](https://igv.org/) {.resource-title}
+
+The Integrative Genomics Viewer, for looking at alignments and variants, as a desktop or web app. Used in [Part 3](tutorials/command-line/bioinformatics-file-formats/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) {.resource-title}
+
+Quality-control reports for raw sequencing reads. Used in [Part 4](tutorials/command-line/read-quality-control/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [MultiQC](https://docs.seqera.io/multiqc) {.resource-title}
+
+Combines the reports from many samples and tools into one. Used in [Part 4](tutorials/command-line/read-quality-control/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [fastp](https://github.com/OpenGene/fastp) {.resource-title}
+
+Trims adapters and low-quality bases, with its own quality report. Used in [Part 4](tutorials/command-line/read-quality-control/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [Trimmomatic](https://github.com/usadellab/Trimmomatic) {.resource-title}
+
+A widely used read trimmer, often seen in published pipelines. Used in [Part 4](tutorials/command-line/read-quality-control/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [BWA](https://github.com/lh3/bwa) {.resource-title}
+
+The BWA-MEM short-read aligner, the default for many DNA pipelines. Used in [Part 5](tutorials/command-line/aligning-fastq-files-with-a-loop/index.qmd) and [Part 6](tutorials/command-line/choosing-an-aligner/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [Bowtie2](https://github.com/BenLangmead/bowtie2) {.resource-title}
+
+A fast, memory-efficient short-read aligner. Used in [Part 6](tutorials/command-line/choosing-an-aligner/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [minimap2](https://lh3.github.io/minimap2/minimap2.html) {.resource-title}
+
+Aligns short and long reads, and whole genomes. Used in [Part 6](tutorials/command-line/choosing-an-aligner/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [HISAT2](https://daehwankimlab.github.io/hisat2/) {.resource-title}
+
+A splice-aware aligner for RNA-seq reads. Described in [Part 6](tutorials/command-line/choosing-an-aligner/index.qmd)
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+### [STAR](https://github.com/alexdobin/STAR) {.resource-title}
+
+A fast splice-aware aligner for RNA-seq, widely used for human data. Described in [Part 6](tutorials/command-line/choosing-an-aligner/index.qmd)
 :::
 
 :::
