@@ -1,0 +1,59 @@
+---
+title: "Bioinformatics on the command line"
+subtitle: "Real public TB sequencing data, from finding and downloading reads to quality control and alignment"
+description: "Bioinformatics tutorials on the command line with real public Mycobacterium tuberculosis whole-genome sequencing data: the Linux terminal, finding and downloading data, file formats, read quality control, aligning reads in a loop, and choosing an aligner."
+body-classes: hide-description   # description is for search/link previews only
+toc: true
+toc-depth: 2
+toc-location: left
+include-after-body:
+  text: '<script src="/assets/js/toc-groups.js"></script><script src="/assets/js/share.js"></script>'
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: tracks
+source(here::here("tutorials", "_tracks.R"))
+```
+
+![](../images/command-line-series.jpg){.series-banner fig-alt="Illustration of a DNA double helix turning into a network of connected points, with circular genome plots in the background"}
+
+::: {.series-about}
+#### <i class="bi bi-info-circle"></i> About this track
+
+**What you'll learn:** working in a Linux terminal, finding and downloading public sequencing data, the file formats of genomics, read quality control and alignment, step by step.
+
+**The data:** real, public whole-genome sequencing of *Mycobacterium tuberculosis* from a study in the Western Cape (European Nucleotide Archive project [PRJEB43283](https://www.ebi.ac.uk/ena/browser/view/PRJEB43283)), and the H37Rv reference genome. Part 2 shows how to find and download it.
+
+**You'll need:** a terminal (Ubuntu or another Linux, macOS, or Windows with WSL) and micromamba to install the tools. Part 1 covers both.
+:::
+
+Work through the parts in order: each one builds on the last.
+
+## Parts
+
+```{r}
+#| label: cli-track
+#| output: asis
+tutorial_cards(published(cli_track), "Part")
+```
+
+## Coming next
+
+```{r}
+#| label: cli-upcoming
+#| output: asis
+coming <- drafts(cli_track)
+upcoming(
+  c(vapply(coming, \(m) m$number, numeric(1)), 7, 8),
+  c(vapply(coming, \(m) sprintf("**%s**", m$title), ""),
+    "**Variant calling**: finding where each genome differs from the reference",
+    "**Annotating variants**: what each change does, using tools run in Docker"))
+```
+
+## The other track
+
+[**Data science**](../data-science/index.qmd): R and Python on a simulated TB study, from importing and cleaning messy data to statistical tests and effect sizes. Or see [all tutorials](../../tutorials.qmd).

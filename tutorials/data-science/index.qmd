@@ -1,0 +1,62 @@
+---
+title: "Data science tutorials"
+subtitle: "R and Python on a simulated TB study: importing, cleaning, statistics and, later, machine learning"
+description: "Data science tutorials in R and Python on a simulated TB study: importing and cleaning messy study data, moving between R and Python, statistical tests, post hoc tests and effect sizes, and later regression and machine learning."
+body-classes: hide-description   # description is for search/link previews only
+toc: true
+toc-depth: 2
+toc-location: left
+include-after-body:
+  text: '<script src="/assets/js/toc-groups.js"></script><script src="/assets/js/share.js"></script>'
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: tracks
+source(here::here("tutorials", "_tracks.R"))
+```
+
+![](../images/tutorial-series.jpg){.series-banner fig-alt="Illustration of CSV files flowing into an R cube and across to a Python cube"}
+
+::: {.series-about}
+#### <i class="bi bi-info-circle"></i> About this track
+
+**What you'll learn:** data analysis and modelling in R and Python: importing and cleaning study data in RStudio, working with the same data in pandas, statistical tests, and later machine learning.
+
+**The dataset:** 500 fictional participants from a simulated bronchoalveolar lavage (BAL) study, with participant metadata and cell counts for each study visit. The raw files are deliberately messy, like real study data. No row describes a real person.
+
+[<i class="bi bi-download"></i> bal_metadata.xlsx](../data/bal_metadata.xlsx){.btn .btn-sm .btn-outline-primary}
+[<i class="bi bi-download"></i> bal_cell_counts.xlsx](../data/bal_cell_counts.xlsx){.btn .btn-sm .btn-outline-primary}
+[<i class="bi bi-download"></i> bal_baseline.csv](../data/bal_baseline.csv){.btn .btn-sm .btn-outline-primary}
+
+**You'll need:** R and RStudio for every tutorial, plus Python from Tutorial 2 onwards.
+
+**Quick guide:** [<i class="bi bi-file-earmark-pdf"></i> Choosing the right statistical test](../../guides/choosing-a-statistical-test/choosing-a-statistical-test.pdf), a two-page PDF that goes with Tutorial 4.
+:::
+
+Work through the tutorials in order: each one builds on the last.
+
+## Tutorials
+
+```{r}
+#| label: r-track
+#| output: asis
+tutorial_cards(published(r_track), "Tutorial")
+```
+
+## Coming next
+
+```{r}
+#| label: r-upcoming
+#| output: asis
+upcoming(c(6, 7), c(
+  "**Regression**: linear and logistic models, for questions with more than one explanatory variable",
+  "**Machine learning**: building and evaluating a predictive model in Python"))
+```
+
+## The other track
+
+[**Bioinformatics on the command line**](../command-line/index.qmd): working in a Linux terminal with real public tuberculosis sequencing data, from finding and downloading reads to quality control and alignment. Or see [all tutorials](../../tutorials.qmd).

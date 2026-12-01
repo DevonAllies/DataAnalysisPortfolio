@@ -1,0 +1,2364 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="author" content="Devon Allies">
+<meta name="dcterms.date" content="2026-12-01">
+<meta name="description" content="Follow up the tests from Tutorial 4 in R on the cleaned BAL study data: why many tests inflate false positives, correcting p-values with Bonferroni, Holm and Benjamini-Hochberg, post hoc tests after ANOVA (Tukey), Kruskal-Wallis (Dunn) and chi-square (residuals and pairwise proportions), an effect size for every test, and sample sizes when several tests are planned.">
+
+<title>Which groups differ? Post hoc tests, multiple testing and effect sizes in R – Devon Allies</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="../../site_libs/bootstrap/bootstrap-2d94387f3a51e8747af025d7859c5d10.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-dark-01ef6c89f23038e5ddcac1cb845945cd.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../../site_libs/bootstrap/bootstrap-2d94387f3a51e8747af025d7859c5d10.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "navbar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "end",
+  "type": "overlay",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="../../assets/css/styles.css">
+<meta property="og:title" content="Which groups differ? Post hoc tests, multiple testing and effect sizes in R – Devon Allies">
+<meta property="og:description" content="Follow up the tests from Tutorial 4 in R on the cleaned BAL study data: why many tests inflate false positives, correcting p-values with Bonferroni, Holm and Benjamini-Hochberg, post hoc tests after ANOVA (Tukey), Kruskal-Wallis (Dunn) and chi-square (residuals and pairwise proportions), an effect size for every test, and sample sizes when several tests are planned.">
+<meta property="og:image" content="https://devonallies.co.za/tutorials/images/tutorial-series.jpg">
+<meta property="og:site_name" content="Devon Allies">
+<meta property="og:image:height" content="768">
+<meta property="og:image:width" content="1376">
+<meta name="twitter:title" content="Which groups differ? Post hoc tests, multiple testing and effect sizes in R – Devon Allies">
+<meta name="twitter:description" content="Follow up the tests from Tutorial 4 in R on the cleaned BAL study data: why many tests inflate false positives, correcting p-values with Bonferroni, Holm and Benjamini-Hochberg, post hoc tests after ANOVA (Tukey), Kruskal-Wallis (Dunn) and chi-square (residuals and pairwise proportions), an effect size for every test, and sample sizes when several tests are planned.">
+<meta name="twitter:image" content="https://devonallies.co.za/tutorials/images/tutorial-series.jpg">
+<meta name="twitter:creator" content="@CompBioSeq">
+<meta name="twitter:site" content="@CompBioSeq">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+
+<body class="floating nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const queryPrefersDark = window.matchMedia('(prefers-color-scheme: dark)');
+    const darkModeDefault = queryPrefersDark.matches;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    queryPrefersDark.addEventListener("change", e => {
+      if(window.localStorage.getItem("quarto-color-scheme") !== null)
+        return;
+      const alternate = e.matches
+      toggleColorMode(alternate);
+      refreshSafariScrollbar();
+      localAlternateSentinel = e.matches ? 'alternate' : 'default'; // this is used alongside local storage!
+      toggleGiscusIfUsed(alternate, darkModeDefault);
+    });
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+    <nav class="navbar navbar-expand-lg " data-bs-theme="dark" aria-label="Site">
+      <div class="navbar-container container-fluid">
+      <div class="navbar-brand-container mx-auto">
+    <a class="navbar-brand" href="../../index.html">
+    <span class="navbar-title">Devon Allies</span>
+    </a>
+  </div>
+          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+  <span class="navbar-toggler-icon"></span>
+</button>
+          <div class="collapse navbar-collapse" id="navbarCollapse">
+            <ul class="navbar-nav navbar-nav-scroll me-auto">
+  <li class="nav-item">
+    <a class="nav-link" href="../../index.html"> 
+<span class="menu-text">Home</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../projects.html"> 
+<span class="menu-text">Projects</span></a>
+  </li>  
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-tutorials" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Tutorials</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-tutorials">    
+        <li>
+    <a class="dropdown-item" href="../../tutorials.html">
+ <span class="dropdown-text">All tutorials</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../../tutorials/data-science/index.html">
+ <span class="dropdown-text">Data science</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="../../tutorials/command-line/index.html">
+ <span class="dropdown-text">Bioinformatics on the command line</span></a>
+  </li>  
+    </ul>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../publications.html"> 
+<span class="menu-text">Publications &amp; Writing</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../resources.html"> 
+<span class="menu-text">Resources</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../about.html"> 
+<span class="menu-text">About Me</span></a>
+  </li>  
+  <li class="nav-item">
+    <a class="nav-link" href="../../contact.html"> 
+<span class="menu-text">Contact</span></a>
+  </li>  
+</ul>
+          </div> <!-- /navcollapse -->
+            <div class="quarto-navbar-tools">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+            <div id="quarto-search" class="" title="Search"></div>
+      </div> <!-- /container-fluid -->
+    </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
+    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul class="collapse">
+  <li><a href="#set-up" id="toc-set-up" class="nav-link active" data-scroll-target="#set-up">1. Set up</a></li>
+  <li><a href="#the-problem-with-many-tests" id="toc-the-problem-with-many-tests" class="nav-link" data-scroll-target="#the-problem-with-many-tests">2. The problem with many tests</a></li>
+  <li><a href="#correcting-p-values-for-many-tests" id="toc-correcting-p-values-for-many-tests" class="nav-link" data-scroll-target="#correcting-p-values-for-many-tests">3. Correcting p-values for many tests</a></li>
+  <li><a href="#after-a-significant-anova-tukeys-test" id="toc-after-a-significant-anova-tukeys-test" class="nav-link" data-scroll-target="#after-a-significant-anova-tukeys-test">4. After a significant ANOVA: Tukey’s test</a></li>
+  <li><a href="#after-a-significant-kruskal-wallis-test-dunns-test" id="toc-after-a-significant-kruskal-wallis-test-dunns-test" class="nav-link" data-scroll-target="#after-a-significant-kruskal-wallis-test-dunns-test">5. After a significant Kruskal-Wallis test: Dunn’s test</a></li>
+  <li><a href="#after-a-significant-chi-square-test-which-cells" id="toc-after-a-significant-chi-square-test-which-cells" class="nav-link" data-scroll-target="#after-a-significant-chi-square-test-which-cells">6. After a significant chi-square test: which cells?</a></li>
+  <li><a href="#how-big-is-it-an-effect-size-for-every-test" id="toc-how-big-is-it-an-effect-size-for-every-test" class="nav-link" data-scroll-target="#how-big-is-it-an-effect-size-for-every-test">7. How big is it? An effect size for every test</a></li>
+  <li><a href="#planning-a-study-with-several-tests" id="toc-planning-a-study-with-several-tests" class="nav-link" data-scroll-target="#planning-a-study-with-several-tests">8. Planning a study with several tests</a></li>
+  <li><a href="#report-a-result" id="toc-report-a-result" class="nav-link" data-scroll-target="#report-a-result">9. Report a result</a></li>
+  <li><a href="#quick-reference" id="toc-quick-reference" class="nav-link" data-scroll-target="#quick-reference">Quick reference</a></li>
+  <li><a href="#common-pitfalls" id="toc-common-pitfalls" class="nav-link" data-scroll-target="#common-pitfalls">Common pitfalls</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
+  </ul>
+</nav>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title">Which groups differ? Post hoc tests, multiple testing and effect sizes in R</h1>
+<p class="subtitle lead">Tutorial 5: what to do after a significant result, how to correct for many tests, and how big each effect is</p>
+  <div class="quarto-categories">
+    <div class="quarto-category">R</div>
+    <div class="quarto-category">Statistics</div>
+  </div>
+  </div>
+
+<div>
+  <div class="description">
+    Follow up the tests from Tutorial 4 in R on the cleaned BAL study data: why many tests inflate false positives, correcting p-values with Bonferroni, Holm and Benjamini-Hochberg, post hoc tests after ANOVA (Tukey), Kruskal-Wallis (Dunn) and chi-square (residuals and pairwise proportions), an effect size for every test, and sample sizes when several tests are planned.
+  </div>
+</div>
+
+
+<div class="quarto-title-meta">
+
+    <div>
+    <div class="quarto-title-meta-heading">Author</div>
+    <div class="quarto-title-meta-contents">
+             <p>Devon Allies </p>
+          </div>
+  </div>
+    
+    <div>
+    <div class="quarto-title-meta-heading">Published</div>
+    <div class="quarto-title-meta-contents">
+      <p class="date">December 1, 2026</p>
+    </div>
+  </div>
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<details class="series-box"><summary>Tutorial 5 of the series: Data science</summary><ul><li>Tutorial 1: <a href="../../tutorials/01-import-data-in-r/import-data-in-r.html">Importing data into RStudio with R</a></li><li>Tutorial 2: <a href="../../tutorials/02-r-and-python/r-and-python-dataframes.html">Using one dataset in both R and Python</a></li><li>Tutorial 3: <a href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html">Cleaning data in R</a></li><li>Tutorial 4: <a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Choosing and running statistical tests in R</a></li><li>Tutorial 5: <strong>Which groups differ? Post hoc tests, multiple testing and effect sizes in R</strong> (this one)</li></ul></details>
+<nav class="series-panel" aria-label="In this series" hidden=""><p class="series-panel-title">In this series</p><p class="series-panel-name">Data science</p><ol class="series-panel-list"><li><a href="../../tutorials/01-import-data-in-r/import-data-in-r.html"><span class="series-panel-num">1</span><span>Importing data into RStudio with R</span></a></li><li><a href="../../tutorials/02-r-and-python/r-and-python-dataframes.html"><span class="series-panel-num">2</span><span>Using one dataset in both R and Python</span></a></li><li><a href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html"><span class="series-panel-num">3</span><span>Cleaning data in R</span></a></li><li><a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html"><span class="series-panel-num">4</span><span>Choosing and running statistical tests in R</span></a></li><li class="current" aria-current="page"><span class="series-panel-num">5</span><span>Which groups differ? Post hoc tests, multiple testing and effect sizes in R</span></li></ol><div class="series-panel-pager"><a class="series-panel-prev" href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">← Previous</a></div></nav>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>What you’ll learn
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<ul>
+<li>Why running many tests makes false positives likely, and how quickly the risk grows</li>
+<li>Correct p-values for many tests with Bonferroni, Holm or Benjamini-Hochberg, and when to use each</li>
+<li>Find which groups differ after a significant ANOVA (Tukey’s test), Kruskal-Wallis test (Dunn’s test) or chi-square test (residuals and pairwise comparisons)</li>
+<li>Measure how big an effect is for every test in <a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Tutorial 4</a>, and read the result</li>
+<li>Plan a sample size when several tests will be corrected</li>
+</ul>
+</div>
+</div>
+<div class="callout callout-style-simple callout-important callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Important</span>Simulated data
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>This tutorial uses the <strong>cleaned</strong> version of the simulated BAL study from <a href="../../tutorials/03-clean-data-in-r/clean-data-in-r.html">Tutorial 3</a>, the same files as Tutorial 4. No row describes a real person, and the results describe the simulation, not real patients.</p>
+<p><a href="../data/bal_metadata_clean.csv" class="btn btn-sm btn-outline-primary">Download bal_metadata_clean.csv</a> <a href="../data/bal_cell_counts_clean.csv" class="btn btn-sm btn-outline-primary">Download bal_cell_counts_clean.csv</a></p>
+</div>
+</div>
+<section id="set-up" class="level2">
+<h2 class="anchored" data-anchor-id="set-up">1. Set up</h2>
+<p>The setup is the same as Tutorial 4’s, plus one package. Most of the tests here are part of base R; <strong>rstatix</strong> <span class="citation" data-cites="kassambara2026">(<a href="#ref-kassambara2026" role="doc-biblioref">Kassambara, 2026</a>)</span> adds Dunn’s test, which base R doesn’t have. Install it once with <code>install.packages("rstatix")</code>.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(readr)    <span class="co"># read the CSV files</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(dplyr)    <span class="co"># data manipulation</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tidyr)    <span class="co"># reshape data for paired measurements</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(ggplot2)  <span class="co"># plots</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(here)     <span class="co"># file paths from the project root</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rstatix)  <span class="co"># Dunn's test (section 5)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>metadata_path <span class="ot">&lt;-</span> <span class="fu">here</span>(<span class="st">"data"</span>, <span class="st">"bal_metadata_clean.csv"</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>cells_path    <span class="ot">&lt;-</span> <span class="fu">here</span>(<span class="st">"data"</span>, <span class="st">"bal_cell_counts_clean.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>metadata <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(metadata_path, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">tb_diagnosis   =</span> <span class="fu">factor</span>(tb_diagnosis, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Control"</span>, <span class="st">"LTBI"</span>, <span class="st">"Active TB"</span>, <span class="st">"Indeterminate"</span>)),</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">hiv_status     =</span> <span class="fu">factor</span>(hiv_status, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Negative"</span>, <span class="st">"Positive"</span>)),</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">smoking_status =</span> <span class="fu">factor</span>(smoking_status, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Never"</span>, <span class="st">"Former"</span>, <span class="st">"Current"</span>))</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>cell_counts <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(cells_path, <span class="at">show_col_types =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">visit =</span> <span class="fu">factor</span>(visit, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Baseline"</span>, <span class="st">"Month3"</span>, <span class="st">"Month6"</span>, <span class="st">"Month12"</span>)))</span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co"># One row per participant: their details plus their baseline cell counts</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>baseline <span class="ot">&lt;-</span> metadata <span class="sc">|&gt;</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inner_join</span>(<span class="fu">filter</span>(cell_counts, visit <span class="sc">==</span> <span class="st">"Baseline"</span>), <span class="at">by =</span> <span class="st">"pt_id"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="the-problem-with-many-tests" class="level2">
+<h2 class="anchored" data-anchor-id="the-problem-with-many-tests">2. The problem with many tests</h2>
+<p>Every test run at α = 0.05 has a 5% chance of a false positive when there’s no real difference. That’s the deal you accept for one test. Run several, and the chance that <strong>at least one</strong> of them is a false positive grows quickly <span class="citation" data-cites="vu2020">(<a href="#ref-vu2020" role="doc-biblioref">Vu and Harrington, 2020, sec.5.5</a>)</span>:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>tests <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">3</span>, <span class="dv">6</span>, <span class="dv">9</span>, <span class="dv">20</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="st">`</span><span class="at">Number of tests</span><span class="st">`</span> <span class="ot">=</span> tests,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>       <span class="st">`</span><span class="at">Chance of at least one false positive</span><span class="st">`</span> <span class="ot">=</span> scales<span class="sc">::</span><span class="fu">percent</span>(<span class="dv">1</span> <span class="sc">-</span> <span class="fl">0.95</span><span class="sc">^</span>tests, <span class="at">accuracy =</span> <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-fwer" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-fwer-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;1: Chance of at least one false positive when every null hypothesis is true (independent tests, α = 0.05)
+</figcaption>
+<div aria-describedby="tbl-fwer-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">Number of tests</th>
+<th style="text-align: left;">Chance of at least one false positive</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">1</td>
+<td style="text-align: left;">5%</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">3</td>
+<td style="text-align: left;">14%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">6</td>
+<td style="text-align: left;">26%</td>
+</tr>
+<tr class="even">
+<td style="text-align: right;">9</td>
+<td style="text-align: left;">37%</td>
+</tr>
+<tr class="odd">
+<td style="text-align: right;">20</td>
+<td style="text-align: left;">64%</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p>That chance is the <strong>family-wise error rate</strong>: the error rate across the whole family of tests, rather than for each one. Comparing four diagnosis groups two at a time is already six tests. Comparing nine measurements between two groups is nine.</p>
+<p>There are two ways to deal with it. <strong>Plan fewer tests:</strong> decide before looking at the data which comparisons answer your question, and test only those. And <strong>correct for the tests you do run</strong>, which is what the rest of this tutorial does.</p>
+</section>
+<section id="correcting-p-values-for-many-tests" class="level2">
+<h2 class="anchored" data-anchor-id="correcting-p-values-for-many-tests">3. Correcting p-values for many tests</h2>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>About multiple-testing corrections
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>What they do:</strong> make each p-value larger, by an amount that depends on how many tests were run, so the family as a whole keeps a sensible error rate. Compare the <strong>adjusted</strong> p-values with 0.05 as usual.</p>
+<p><strong>The three you’ll meet most:</strong></p>
+<ul>
+<li><strong>Bonferroni</strong> multiplies each p-value by the number of tests (capped at 1). It controls the family-wise error rate, and it’s simple, but it’s strict: with many tests it misses real effects <span class="citation" data-cites="vu2020">(<a href="#ref-vu2020" role="doc-biblioref">Vu and Harrington, 2020, sec.5.5</a>)</span>.</li>
+<li><strong>Holm</strong> <span class="citation" data-cites="holm1979">(<a href="#ref-holm1979" role="doc-biblioref">Holm, 1979</a>)</span> also controls the family-wise error rate, but works through the p-values from smallest to largest and corrects each one a little less than the one before. It’s always at least as powerful as Bonferroni, with the same guarantee, so there’s little reason to use plain Bonferroni instead.</li>
+<li><strong>Benjamini-Hochberg</strong> (BH) <span class="citation" data-cites="benjamini1995">(<a href="#ref-benjamini1995" role="doc-biblioref">Benjamini and Hochberg, 1995</a>)</span> controls a different quantity, the <strong>false discovery rate</strong>: the expected proportion of false positives <em>among the results you call significant</em>. It’s less strict, so it suits screening many measurements (a cytokine panel, thousands of genes) where a few false leads are acceptable and missing real effects is costly.</li>
+</ul>
+<p><strong>Use it when:</strong> you run several tests that answer the same question, and you’d count <em>any</em> significant result as a finding.</p>
+<p><strong>In R:</strong> <code>p.adjust(p_values, method = "bonferroni")</code>, <code>"holm"</code> or <code>"BH"</code>.</p>
+<p><strong>Read more:</strong> <span class="citation" data-cites="vu2020">Vu and Harrington (<a href="#ref-vu2020" role="doc-biblioref">2020, sec.5.5</a>)</span> (<a href="https://www.openintro.org/book/biostat/">free PDF</a>), and the <a href="../../writing/choosing-statistics-for-cytokine-data/index.html">multiple testing section</a> of <em>Choosing the right statistics for cytokine data</em>, which applies BH to a cytokine panel.</p>
+</div>
+</div>
+<p><strong>Question:</strong> do smokers’ baseline measurements differ from those of people who have never smoked? Nine measurements, each compared between current smokers and never-smokers with a Wilcoxon rank-sum test, is nine tests:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>smokers <span class="ot">&lt;-</span> baseline <span class="sc">|&gt;</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(smoking_status <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"Never"</span>, <span class="st">"Current"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">smoking_status =</span> <span class="fu">droplevels</span>(smoking_status))</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>measurements <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"bmi"</span>, <span class="st">"age"</span>, <span class="st">"total_cells"</span>, <span class="st">"macrophages_percent"</span>, <span class="st">"lymphocytes_percent"</span>,</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>                  <span class="st">"neutrophils_percent"</span>, <span class="st">"eosinophils_percent"</span>, <span class="st">"basophils_percent"</span>, <span class="st">"mast_cells_percent"</span>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a><span class="co"># One Wilcoxon test per measurement; keep each p-value</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>p_values <span class="ot">&lt;-</span> <span class="fu">sapply</span>(measurements, \(m) {</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">wilcox.test</span>(smokers[[m]] <span class="sc">~</span> smokers<span class="sc">$</span>smoking_status, <span class="at">exact =</span> <span class="cn">FALSE</span>)<span class="sc">$</span>p.value</span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>})</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">measurement =</span> measurements,</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>       <span class="at">raw         =</span> p_values,</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>       <span class="at">bonferroni  =</span> <span class="fu">p.adjust</span>(p_values, <span class="at">method =</span> <span class="st">"bonferroni"</span>),</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>       <span class="at">holm        =</span> <span class="fu">p.adjust</span>(p_values, <span class="at">method =</span> <span class="st">"holm"</span>),</span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>       <span class="at">BH          =</span> <span class="fu">p.adjust</span>(p_values, <span class="at">method =</span> <span class="st">"BH"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(raw<span class="sc">:</span>BH, \(p) <span class="fu">round</span>(p, <span class="dv">3</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-smoking-tests" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-smoking-tests-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;2: Raw and adjusted p-values for nine measurements, current smokers against never-smokers
+</figcaption>
+<div aria-describedby="tbl-smoking-tests-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">measurement</th>
+<th style="text-align: right;">raw</th>
+<th style="text-align: right;">bonferroni</th>
+<th style="text-align: right;">holm</th>
+<th style="text-align: right;">BH</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">bmi</td>
+<td style="text-align: right;">0.474</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.534</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">age</td>
+<td style="text-align: right;">0.720</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.720</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">total_cells</td>
+<td style="text-align: right;">0.190</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.759</td>
+<td style="text-align: right;">0.284</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">macrophages_percent</td>
+<td style="text-align: right;">0.008</td>
+<td style="text-align: right;">0.068</td>
+<td style="text-align: right;">0.068</td>
+<td style="text-align: right;">0.068</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">lymphocytes_percent</td>
+<td style="text-align: right;">0.023</td>
+<td style="text-align: right;">0.208</td>
+<td style="text-align: right;">0.185</td>
+<td style="text-align: right;">0.104</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">neutrophils_percent</td>
+<td style="text-align: right;">0.129</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.681</td>
+<td style="text-align: right;">0.233</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">eosinophils_percent</td>
+<td style="text-align: right;">0.113</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.681</td>
+<td style="text-align: right;">0.233</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">basophils_percent</td>
+<td style="text-align: right;">0.059</td>
+<td style="text-align: right;">0.527</td>
+<td style="text-align: right;">0.410</td>
+<td style="text-align: right;">0.176</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">mast_cells_percent</td>
+<td style="text-align: right;">0.475</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">1.000</td>
+<td style="text-align: right;">0.534</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><strong>Reading the table:</strong> each row is one measurement. <code>raw</code> is its p-value from the Wilcoxon test, before any correction. The other three columns are the same p-value adjusted for the nine tests, and those are the ones to compare with 0.05:</p>
+<ul>
+<li><code>bonferroni</code> multiplies each p-value by 9. A probability can’t be more than 1, so anything that would go above 1 is shown as 1, which is why most of the column reads 1.000.</li>
+<li><code>holm</code> multiplies the smallest p-value by 9, the next smallest by 8, and so on down to the largest, which is multiplied by 1. It also makes sure an adjusted value is never smaller than the one before it in that order, so neighbouring values can come out the same (0.681 twice here).</li>
+<li><code>BH</code> ranks the p-values and scales each one by 9 divided by its rank, so the smallest is multiplied by 9 and the largest isn’t changed at all. Values can tie here too, for the same reason.</li>
+</ul>
+<p>Before correction, two measurements look different: macrophage percentage (p = 0.008) and lymphocyte percentage (p = 0.023). After correction, <strong>neither is below 0.05 by any method</strong>: the smallest adjusted p-value, for macrophages, is 0.068 with both Holm and BH (for the smallest p-value, both multiply by the number of tests, 9).</p>
+<p>That doesn’t prove smoking has no effect on BAL cells. It means that, having looked at nine measurements, two p-values of this size are about what chance alone could produce, so this data isn’t convincing evidence. If smoking and macrophages were the question the study was designed to answer, that one test would have been planned in advance, and its p-value wouldn’t need correcting for the eight others.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>Decide what counts as the “family” before you test. Correcting across every test in a paper is too strict; correcting only the ones that came out significant is wrong. A family is usually the set of tests that answer one question, such as “do smokers differ?” or “which diagnosis groups differ?”.</p>
+</div>
+</div>
+</section>
+<section id="after-a-significant-anova-tukeys-test" class="level2">
+<h2 class="anchored" data-anchor-id="after-a-significant-anova-tukeys-test">4. After a significant ANOVA: Tukey’s test</h2>
+<p>A significant ANOVA says that at least one group mean differs, not which. <strong>Post hoc</strong> tests compare the groups two at a time, with the correction built in.</p>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>About Tukey’s test
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>What it does:</strong> Tukey’s honestly significant difference (HSD) test compares every pair of group means after an ANOVA, and adjusts the p-values and confidence intervals so the family-wise error rate stays at 5% across all the pairs <span class="citation" data-cites="childs2021">(<a href="#ref-childs2021" role="doc-biblioref">Childs, Hindle and Warren, 2021, chap.25</a>)</span>. It’s conservative: false positives are rare, at the cost of missing some smaller real differences.</p>
+<p><strong>Use it when:</strong> a one-way ANOVA was the right test (Tutorial 4, section 5) and it was significant, and you want to compare every group with every other.</p>
+<p><strong>Assumptions:</strong> the same as the ANOVA: independent observations, roughly normal values in each group, and similar spread.</p>
+<p><strong>In R:</strong> <code>TukeyHSD(aov_result)</code></p>
+<p><strong>Read more:</strong> <a href="https://dzchilds.github.io/stats-for-bio/multiple-comparison-tests.html">chapter 25</a> of <span class="citation" data-cites="childs2021">Childs, Hindle and Warren (<a href="#ref-childs2021" role="doc-biblioref">2021</a>)</span>, including what to do when the ANOVA is significant but no pair is.</p>
+</div>
+</div>
+<p><strong>Question:</strong> does the absolute number of macrophages in the BAL sample differ between the diagnosis groups, and if so, which? Unlike the percentages, the absolute counts look roughly normal within each group, so ANOVA fits:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(baseline, <span class="fu">aes</span>(tb_diagnosis, macrophages_abs)) <span class="sc">+</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_point</span>(<span class="at">position =</span> <span class="fu">position_jitter</span>(<span class="at">width =</span> <span class="fl">0.15</span>, <span class="at">seed =</span> <span class="dv">1</span>),   <span class="co"># seed: the same spread every time</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>             <span class="at">alpha =</span> <span class="fl">0.25</span>, <span class="at">colour =</span> <span class="st">"grey50"</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">+</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">stat_summary</span>(<span class="at">fun.data =</span> mean_se, <span class="at">fun.args =</span> <span class="fu">list</span>(<span class="at">mult =</span> <span class="fl">1.96</span>),     <span class="co"># mean ± 1.96 standard errors</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">colour =</span> <span class="st">"#0F4C5C"</span>, <span class="at">linewidth =</span> <span class="dv">1</span>, <span class="at">size =</span> <span class="fl">0.8</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="sc">+</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_comma</span>()) <span class="sc">+</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Macrophages (absolute count)"</span>) <span class="sc">+</span></span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div id="fig-macrophage-counts" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-fig figure">
+<div aria-describedby="fig-macrophage-counts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<img src="post-hoc-tests-in-r_files/figure-html/fig-macrophage-counts-1.png" class="img-fluid figure-img" width="672">
+</div>
+<figcaption class="quarto-float-caption-bottom quarto-float-caption quarto-float-fig" id="fig-macrophage-counts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Figure&nbsp;1: Absolute macrophage count at baseline by TB diagnosis. Each grey point is one person; the dark points and lines are each group’s mean and its 95% confidence interval (mean ± 1.96 standard errors), which is what ANOVA and Tukey’s test compare.
+</figcaption>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>baseline <span class="sc">|&gt;</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(tb_diagnosis) <span class="sc">|&gt;</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n    =</span> <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(macrophages_abs)),</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>            <span class="at">mean =</span> <span class="fu">mean</span>(macrophages_abs, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>            <span class="at">sd   =</span> <span class="fu">sd</span>(macrophages_abs, <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>            <span class="at">shapiro_p =</span> <span class="fu">shapiro.test</span>(macrophages_abs)<span class="sc">$</span>p.value)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-macrophage-groups" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-macrophage-groups-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;3: Absolute macrophage count by diagnosis group, with Shapiro-Wilk p-values
+</figcaption>
+<div aria-describedby="tbl-macrophage-groups-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">tb_diagnosis</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">mean</th>
+<th style="text-align: right;">sd</th>
+<th style="text-align: right;">shapiro_p</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Control</td>
+<td style="text-align: right;">89</td>
+<td style="text-align: right;">40212.44</td>
+<td style="text-align: right;">12994.757</td>
+<td style="text-align: right;">0.2629263</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">LTBI</td>
+<td style="text-align: right;">131</td>
+<td style="text-align: right;">36755.96</td>
+<td style="text-align: right;">12473.847</td>
+<td style="text-align: right;">0.0714082</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Active TB</td>
+<td style="text-align: right;">139</td>
+<td style="text-align: right;">22210.63</td>
+<td style="text-align: right;">8060.855</td>
+<td style="text-align: right;">0.2555428</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Indeterminate</td>
+<td style="text-align: right;">58</td>
+<td style="text-align: right;">33707.83</td>
+<td style="text-align: right;">12034.653</td>
+<td style="text-align: right;">0.8345392</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><code>n</code> is the number of people in each group with a recorded macrophage count, <code>mean</code> and <code>sd</code> are in the same units as the count, and <code>shapiro_p</code> is each group’s Shapiro-Wilk p-value (Tutorial 4, section 3). Every group’s Shapiro-Wilk p-value is above 0.05, and in <a href="#fig-macrophage-counts" class="quarto-xref">Figure&nbsp;1</a> the points spread roughly evenly above and below each mean. The active TB group’s spread is smaller than the others’, though not dramatically so; with groups this size, ANOVA copes. The ANOVA first:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>macrophage_anova <span class="ot">&lt;-</span> <span class="fu">aov</span>(macrophages_abs <span class="sc">~</span> tb_diagnosis, <span class="at">data =</span> baseline)</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(macrophage_anova)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-macrophage-anova" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-macrophage-anova-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;4: One-way ANOVA of absolute macrophage count by diagnosis group
+</figcaption>
+<div aria-describedby="tbl-macrophage-anova-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Df</th>
+<th style="text-align: right;">Sum Sq</th>
+<th style="text-align: right;">Mean Sq</th>
+<th style="text-align: right;">F value</th>
+<th style="text-align: right;">Pr(&gt;F)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">tb_diagnosis</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2.243e+10</td>
+<td style="text-align: right;">7.478e+09</td>
+<td style="text-align: right;">59.04</td>
+<td style="text-align: right;">&lt;2e-16</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Residuals</td>
+<td style="text-align: right;">413</td>
+<td style="text-align: right;">5.231e+10</td>
+<td style="text-align: right;">1.267e+08</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><strong>Reading the ANOVA table:</strong> the first row, <code>tb_diagnosis</code>, describes the differences <strong>between</strong> the groups; <code>Residuals</code> describes the variation <strong>within</strong> them, between people in the same group.</p>
+<ul>
+<li><code>Df</code> (degrees of freedom): the number of groups minus 1 (3), and the number of people minus the number of groups (413).</li>
+<li><code>Sum Sq</code> and <code>Mean Sq</code>: the amount of variation in each row, and that amount divided by its degrees of freedom. The counts are large numbers, so their squares are huge, and R prints them in scientific notation: <code>2.243e+10</code> means 2.243 × 10<sup>10</sup>.</li>
+<li><code>F value</code>: the between-group <code>Mean Sq</code> divided by the within-group one, here 59.0. The further above 1, the more the group means differ compared with the spread inside the groups.</li>
+<li><code>Pr(&gt;F)</code>: the p-value. <code>&lt;2e-16</code> is the smallest number R prints: the p-value is smaller than that, not exactly 0.</li>
+<li>In RStudio’s console you’ll also see stars after the p-value, explained by the <code>Signif. codes</code> line underneath (<code>***</code> is below 0.001), and the note <code>83 observations deleted due to missingness</code>: the 83 people with no macrophage count were left out, as the <code>n</code> column above showed.</li>
+</ul>
+<p>The p-value is far below 0.05, so at least one group mean differs. Now Tukey’s test, on the same fitted ANOVA:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="fu">TukeyHSD</span>(macrophage_anova)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-tukey" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-tukey-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;5: Tukey’s test: every pair of diagnosis groups
+</figcaption>
+<div aria-describedby="tbl-tukey-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">diff</th>
+<th style="text-align: right;">lwr</th>
+<th style="text-align: right;">upr</th>
+<th style="text-align: right;">p adj</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">LTBI-Control</td>
+<td style="text-align: right;">-3456</td>
+<td style="text-align: right;">-7444</td>
+<td style="text-align: right;">531</td>
+<td style="text-align: right;">0.1154</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Active TB-Control</td>
+<td style="text-align: right;">-18002</td>
+<td style="text-align: right;">-21943</td>
+<td style="text-align: right;">-14061</td>
+<td style="text-align: right;">&lt;1e-07</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Indeterminate-Control</td>
+<td style="text-align: right;">-6505</td>
+<td style="text-align: right;">-11404</td>
+<td style="text-align: right;">-1606</td>
+<td style="text-align: right;">0.0038</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Active TB-LTBI</td>
+<td style="text-align: right;">-14545</td>
+<td style="text-align: right;">-18080</td>
+<td style="text-align: right;">-11010</td>
+<td style="text-align: right;">&lt;1e-07</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Indeterminate-LTBI</td>
+<td style="text-align: right;">-3048</td>
+<td style="text-align: right;">-7627</td>
+<td style="text-align: right;">1531</td>
+<td style="text-align: right;">0.3160</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Indeterminate-Active TB</td>
+<td style="text-align: right;">11497</td>
+<td style="text-align: right;">6959</td>
+<td style="text-align: right;">16035</td>
+<td style="text-align: right;">&lt;1e-07</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p>In the console, the output starts by naming the method, “95% family-wise confidence level”, and the ANOVA it used (<code>Fit:</code>). The family-wise level means the intervals are built so that, <strong>together</strong>, all six contain their true differences 95% of the time, not each one on its own. Then each row is one pair of groups. <code>diff</code> is the difference in means (the second group named minus the first), <code>lwr</code> and <code>upr</code> are its 95% confidence interval, adjusted for the six comparisons, and <code>p adj</code> is the adjusted p-value. A <code>p adj</code> shown as <code>&lt;1e-07</code> (<code>0.0000000</code> in the console) is too small to show at seven decimal places, not exactly zero.</p>
+<ul>
+<li><strong>Active TB differs from every other group.</strong> Its mean is about 18,000 lower than the controls’, and the interval doesn’t come near zero.</li>
+<li><strong>Indeterminate differs from controls</strong> (p = 0.004) but not from LTBI (p = 0.32).</li>
+<li><strong>LTBI and controls don’t differ</strong> (p = 0.12): the interval runs from about -7,400 to 500, which includes no difference.</li>
+</ul>
+<p>Plot the intervals with <code>plot(TukeyHSD(macrophage_anova))</code>: any interval that crosses zero is a pair with no evidence of a difference.</p>
+<div class="callout callout-style-default callout-tip callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Tip
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p>If you only need to compare each group with <strong>one</strong> reference group (every diagnosis against controls, say), that’s three comparisons rather than six, and a test built for it (Dunnett’s test) is more powerful. Comparing fewer pairs always costs less in correction.</p>
+</div>
+</div>
+</section>
+<section id="after-a-significant-kruskal-wallis-test-dunns-test" class="level2">
+<h2 class="anchored" data-anchor-id="after-a-significant-kruskal-wallis-test-dunns-test">5. After a significant Kruskal-Wallis test: Dunn’s test</h2>
+<p>Tutorial 4 found that macrophage <em>percentages</em> differ across the diagnosis groups (Kruskal-Wallis test), but couldn’t say which groups. The rank-based follow-up is Dunn’s test.</p>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>About Dunn’s test
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>What it does:</strong> compares every pair of groups using the ranks from the Kruskal-Wallis test <span class="citation" data-cites="dunn1964">(<a href="#ref-dunn1964" role="doc-biblioref">Dunn, 1964</a>)</span>. It keeps the ranking of <strong>all</strong> the groups together, which is why it’s preferred to running separate Wilcoxon tests on each pair: those re-rank the data for each pair and ignore the other groups <span class="citation" data-cites="kassambara2026">(<a href="#ref-kassambara2026" role="doc-biblioref">Kassambara, 2026</a>)</span>. The p-values then need a correction; Holm’s is the default in rstatix.</p>
+<p><strong>Use it when:</strong> a Kruskal-Wallis test was the right test and it was significant.</p>
+<p><strong>Assumptions:</strong> the same as the Kruskal-Wallis test: independent observations, an outcome you can put in order, and similarly shaped distributions if you want to talk about medians.</p>
+<p><strong>In R:</strong> <code>rstatix::dunn_test(data, outcome ~ group, p.adjust.method = "holm")</code>. Base R’s <code>pairwise.wilcox.test()</code> is the separate-Wilcoxon alternative.</p>
+<p><strong>Read more:</strong> the <a href="https://rpkgs.datanovia.com/rstatix/reference/dunn_test.html">rstatix <code>dunn_test</code> page</a>, and <a href="https://dzchilds.github.io/stats-for-bio/non-parametric-tests.html">section 33.8</a> of <span class="citation" data-cites="childs2021">Childs, Hindle and Warren (<a href="#ref-childs2021" role="doc-biblioref">2021</a>)</span> on why following up a Kruskal-Wallis test is harder than following up an ANOVA.</p>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>baseline <span class="sc">|&gt;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(tb_diagnosis) <span class="sc">|&gt;</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(macrophages_percent)),</span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>            <span class="at">median =</span> <span class="fu">median</span>(macrophages_percent, <span class="at">na.rm =</span> <span class="cn">TRUE</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-macrophage-medians" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-macrophage-medians-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;6: Median macrophage percentage by diagnosis group
+</figcaption>
+<div aria-describedby="tbl-macrophage-medians-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;">tb_diagnosis</th>
+<th style="text-align: right;">n</th>
+<th style="text-align: right;">median</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Control</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">87.80</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">LTBI</td>
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">85.65</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Active TB</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">50.30</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Indeterminate</td>
+<td style="text-align: right;">69</td>
+<td style="text-align: right;">78.40</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">dunn_test</span>(baseline, macrophages_percent <span class="sc">~</span> tb_diagnosis, <span class="at">p.adjust.method =</span> <span class="st">"holm"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-dunn" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-dunn-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;7: Dunn’s test with Holm correction: every pair of diagnosis groups
+</figcaption>
+<div aria-describedby="tbl-dunn-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 10%">
+<col style="width: 14%">
+<col style="width: 4%">
+<col style="width: 4%">
+<col style="width: 11%">
+<col style="width: 10%">
+<col style="width: 10%">
+<col style="width: 13%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">.y.</th>
+<th style="text-align: left;">group1</th>
+<th style="text-align: left;">group2</th>
+<th style="text-align: right;">n1</th>
+<th style="text-align: right;">n2</th>
+<th style="text-align: right;">statistic</th>
+<th style="text-align: right;">p</th>
+<th style="text-align: right;">p.adj</th>
+<th style="text-align: left;">p.adj.signif</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">macrophages_percent</td>
+<td style="text-align: left;">Control</td>
+<td style="text-align: left;">LTBI</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">-3.057567</td>
+<td style="text-align: right;">0.0022314</td>
+<td style="text-align: right;">0.0022314</td>
+<td style="text-align: left;">**</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">macrophages_percent</td>
+<td style="text-align: left;">Control</td>
+<td style="text-align: left;">Active TB</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">-17.444754</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: left;">****</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">macrophages_percent</td>
+<td style="text-align: left;">Control</td>
+<td style="text-align: left;">Indeterminate</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">69</td>
+<td style="text-align: right;">-8.501641</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: left;">****</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">macrophages_percent</td>
+<td style="text-align: left;">LTBI</td>
+<td style="text-align: left;">Active TB</td>
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">-15.658367</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: left;">****</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">macrophages_percent</td>
+<td style="text-align: left;">LTBI</td>
+<td style="text-align: left;">Indeterminate</td>
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">69</td>
+<td style="text-align: right;">-6.318702</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: left;">****</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">macrophages_percent</td>
+<td style="text-align: left;">Active TB</td>
+<td style="text-align: left;">Indeterminate</td>
+<td style="text-align: right;">159</td>
+<td style="text-align: right;">69</td>
+<td style="text-align: right;">6.077688</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: right;">0.0000000</td>
+<td style="text-align: left;">****</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><a href="#tbl-macrophage-medians" class="quarto-xref">Table&nbsp;6</a> gives each group’s median percentage. In <a href="#tbl-dunn" class="quarto-xref">Table&nbsp;7</a>, each row is one pair of groups:</p>
+<ul>
+<li><code>.y.</code> is the outcome tested, and <code>group1</code> and <code>group2</code> the pair; <code>n1</code> and <code>n2</code> are the number of people in each.</li>
+<li><code>statistic</code> is a z-score: how far apart the two groups’ average ranks are, in standard errors. It’s positive when <code>group2</code> has the higher ranks and negative when <code>group1</code> does: controls against active TB is negative because controls have the higher macrophage percentages.</li>
+<li><code>p</code> is the raw p-value and <code>p.adj</code> the Holm-adjusted one. <code>p.adj.signif</code> repeats <code>p.adj</code> as stars: <code>ns</code> for not significant, then <code>*</code> below 0.05, <code>**</code> below 0.01, <code>***</code> below 0.001 and <code>****</code> below 0.0001.</li>
+</ul>
+<p>For controls against LTBI, <code>p</code> and <code>p.adj</code> are the same. That’s Holm at work: the largest p-value is multiplied by 1, so it doesn’t change. <strong>Every pair differs</strong>, even after correction. Most differences are large; the smallest is between controls and LTBI (adjusted p = 0.0022), whose medians are only a few percentage points apart.</p>
+<p>Compare that with the absolute counts in section 4, where controls and LTBI didn’t differ. The two outcomes measure different things (the share of the cells that are macrophages, against how many macrophages there are) and the tests have different power, so both results can be right. Report the outcome you planned to analyse, not whichever gives the result you hoped for.</p>
+</section>
+<section id="after-a-significant-chi-square-test-which-cells" class="level2">
+<h2 class="anchored" data-anchor-id="after-a-significant-chi-square-test-which-cells">6. After a significant chi-square test: which cells?</h2>
+<p>For a table bigger than 2 × 2, a significant chi-square test says the two variables are associated, not where. There are two common follow-ups <span class="citation" data-cites="shan2017">(<a href="#ref-shan2017" role="doc-biblioref">Shan and Gerstenberger, 2017</a>)</span>: look at the <strong>residuals</strong> of each cell, or compare the groups <strong>two at a time</strong>.</p>
+<p><strong>Question:</strong> does the chance of an abnormal chest X-ray differ between the diagnosis groups?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>cxr <span class="ot">&lt;-</span> baseline <span class="sc">|&gt;</span></span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">chest_xray =</span> <span class="fu">if_else</span>(cxr_finding <span class="sc">==</span> <span class="st">"Normal"</span>, <span class="st">"Normal"</span>, <span class="st">"Abnormal"</span>))</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>cxr_table <span class="ot">&lt;-</span> <span class="fu">table</span>(cxr<span class="sc">$</span>chest_xray, cxr<span class="sc">$</span>tb_diagnosis)</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>cxr_table</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-cxr-counts" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cxr-counts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;8: Chest X-ray result by diagnosis group (number of people)
+</figcaption>
+<div aria-describedby="tbl-cxr-counts-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Control</th>
+<th style="text-align: right;">LTBI</th>
+<th style="text-align: right;">Active TB</th>
+<th style="text-align: right;">Indeterminate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Abnormal</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">145</td>
+<td style="text-align: right;">28</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Normal</td>
+<td style="text-align: right;">100</td>
+<td style="text-align: right;">136</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">46</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">prop.table</span>(cxr_table, <span class="at">margin =</span> <span class="dv">2</span>), <span class="dv">2</span>)   <span class="co"># proportion within each diagnosis group</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-cxr-proportions" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cxr-proportions-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;9: Share of abnormal and normal chest X-rays within each diagnosis group
+</figcaption>
+<div aria-describedby="tbl-cxr-proportions-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Control</th>
+<th style="text-align: right;">LTBI</th>
+<th style="text-align: right;">Active TB</th>
+<th style="text-align: right;">Indeterminate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Abnormal</td>
+<td style="text-align: right;">0.08</td>
+<td style="text-align: right;">0.11</td>
+<td style="text-align: right;">0.88</td>
+<td style="text-align: right;">0.38</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Normal</td>
+<td style="text-align: right;">0.92</td>
+<td style="text-align: right;">0.89</td>
+<td style="text-align: right;">0.12</td>
+<td style="text-align: right;">0.62</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>cxr_test <span class="ot">&lt;-</span> <span class="fu">chisq.test</span>(cxr_table)</span>
+<span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>cxr_test</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Pearson's Chi-squared test
+
+data:  cxr_table
+X-squared = 259.71, df = 3, p-value &lt; 2.2e-16</code></pre>
+</div>
+</div>
+<p><strong>Reading the output:</strong> <a href="#tbl-cxr-counts" class="quarto-xref">Table&nbsp;8</a> counts people, with X-ray result in the rows and diagnosis in the columns. <a href="#tbl-cxr-proportions" class="quarto-xref">Table&nbsp;9</a> gives the share within each diagnosis group, so each column adds up to 1. In the test result, <code>X-squared</code> is the chi-square statistic (how far the counts are from what they’d be if diagnosis made no difference), <code>df</code> is (rows − 1) × (columns − 1) = 3, and <code>p-value &lt; 2.2e-16</code> means the p-value is smaller than the smallest number R prints here.</p>
+<p>Strongly associated: 88% of people with active TB had an abnormal X-ray, against 8% of controls. Now, where does it come from?</p>
+<section id="residuals" class="level3">
+<h3 class="anchored" data-anchor-id="residuals">Residuals</h3>
+<div class="callout callout-style-simple callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>About standardised residuals
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>What they are:</strong> for each cell, the difference between the observed and expected count, scaled so that it follows a standard normal distribution if there’s no association. <code>chisq.test()</code> returns them as <code>$stdres</code>. A value far from zero marks a cell with many more (positive) or many fewer (negative) people than expected <span class="citation" data-cites="shan2017">(<a href="#ref-shan2017" role="doc-biblioref">Shan and Gerstenberger, 2017</a>)</span>.</p>
+<p><strong>Reading them:</strong> each residual can be turned into a p-value with the normal distribution. There’s one per cell, so correct those p-values as in section 3 <span class="citation" data-cites="shan2017">(<a href="#ref-shan2017" role="doc-biblioref">Shan and Gerstenberger, 2017</a>)</span>. Looking for the largest differences between observed and expected counts is also the plain-language advice in <span class="citation" data-cites="childs2021">Childs, Hindle and Warren (<a href="#ref-childs2021" role="doc-biblioref">2021, sec.32.4</a>)</span>.</p>
+<p><strong>In R:</strong> <code>chisq.test(table)$stdres</code>, then <code>2 * pnorm(-abs(residuals))</code> for the p-values.</p>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(cxr_test<span class="sc">$</span>stdres, <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-cxr-residuals" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cxr-residuals-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;10: Standardised residuals for each cell of the chest X-ray table
+</figcaption>
+<div aria-describedby="tbl-cxr-residuals-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Control</th>
+<th style="text-align: right;">LTBI</th>
+<th style="text-align: right;">Active TB</th>
+<th style="text-align: right;">Indeterminate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Abnormal</td>
+<td style="text-align: right;">-7.6</td>
+<td style="text-align: right;">-8.7</td>
+<td style="text-align: right;">15.5</td>
+<td style="text-align: right;">-0.4</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Normal</td>
+<td style="text-align: right;">7.6</td>
+<td style="text-align: right;">8.7</td>
+<td style="text-align: right;">-15.5</td>
+<td style="text-align: right;">0.4</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="co"># One p-value per cell, then a Holm correction across the cells</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>residual_p <span class="ot">&lt;-</span> <span class="dv">2</span> <span class="sc">*</span> <span class="fu">pnorm</span>(<span class="sc">-</span><span class="fu">abs</span>(cxr_test<span class="sc">$</span>stdres))</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">round</span>(<span class="fu">matrix</span>(<span class="fu">p.adjust</span>(residual_p, <span class="at">method =</span> <span class="st">"holm"</span>), <span class="at">nrow =</span> <span class="dv">2</span>,</span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>             <span class="at">dimnames =</span> <span class="fu">dimnames</span>(residual_p)), <span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-cxr-residual-p" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cxr-residual-p-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;11: Holm-adjusted p-value for each cell’s residual
+</figcaption>
+<div aria-describedby="tbl-cxr-residual-p-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Control</th>
+<th style="text-align: right;">LTBI</th>
+<th style="text-align: right;">Active TB</th>
+<th style="text-align: right;">Indeterminate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Abnormal</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Normal</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><a href="#tbl-cxr-residuals" class="quarto-xref">Table&nbsp;10</a> gives the standardised residuals, and <a href="#tbl-cxr-residual-p" class="quarto-xref">Table&nbsp;11</a> the Holm-adjusted p-value for each cell, rounded to three decimals, so <code>0</code> means below 0.0005. Values of the residual beyond about ±2 are the ones to look at, but use the adjusted p-values to decide. In a 2 × <em>k</em> table, the two rows’ residuals are mirror images, so read one row. Active TB has many <strong>more</strong> abnormal X-rays than expected (residual 15.5), and controls and LTBI many <strong>fewer</strong>. The indeterminate group’s residual is close to zero: its share of abnormal X-rays is about what you’d expect if diagnosis made no difference.</p>
+</section>
+<section id="pairwise-comparisons" class="level3">
+<h3 class="anchored" data-anchor-id="pairwise-comparisons">Pairwise comparisons</h3>
+<p>The residuals compare each group with the overall pattern. To compare groups <strong>with each other</strong>, test each pair of proportions and correct. <code>pairwise.prop.test()</code> takes the number of “successes” (here abnormal X-rays) and the total in each group:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="fu">pairwise.prop.test</span>(<span class="at">x =</span> cxr_table[<span class="st">"Abnormal"</span>, ],</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>                   <span class="at">n =</span> <span class="fu">colSums</span>(cxr_table),</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>                   <span class="at">p.adjust.method =</span> <span class="st">"holm"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-cxr-pairwise" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-cxr-pairwise-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;12: Holm-adjusted p-values for each pair of diagnosis groups (abnormal chest X-ray)
+</figcaption>
+<div aria-describedby="tbl-cxr-pairwise-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: left;"></th>
+<th style="text-align: right;">Control</th>
+<th style="text-align: right;">LTBI</th>
+<th style="text-align: right;">Active TB</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">LTBI</td>
+<td style="text-align: right;">0.58</td>
+<td style="text-align: right;">-</td>
+<td style="text-align: right;">-</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Active TB</td>
+<td style="text-align: right;">&lt;2e-16</td>
+<td style="text-align: right;">&lt;2e-16</td>
+<td style="text-align: right;">-</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Indeterminate</td>
+<td style="text-align: right;">7.7e-06</td>
+<td style="text-align: right;">1e-05</td>
+<td style="text-align: right;">7.5e-15</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p><strong>Reading the output:</strong> <a href="#tbl-cxr-pairwise" class="quarto-xref">Table&nbsp;12</a> holds one Holm-adjusted p-value for each pair of groups: find the row of one group and the column of the other. Each pair appears once, so the top-right half is empty (<code>-</code>). Small values are in scientific notation: <code>7.7e-06</code> means 0.0000077, and <code>&lt;2e-16</code> is below the smallest number R prints. In the console, the output also names the data and, on its last line, the correction (<code>holm</code>).</p>
+<p>Five of the six pairs differ. The exception is <strong>controls against LTBI</strong> (adjusted p = 0.58): 8% and 11% abnormal. That fits latent infection, which by definition isn’t active disease. With small counts in a pair, use Fisher’s exact test on each 2 × 2 table instead, and correct the same way.</p>
+</section>
+</section>
+<section id="how-big-is-it-an-effect-size-for-every-test" class="level2">
+<h2 class="anchored" data-anchor-id="how-big-is-it-an-effect-size-for-every-test">7. How big is it? An effect size for every test</h2>
+<p>Tutorial 4 measured the size of one difference with Cohen’s <em>d</em>. Every test has an effect size of its own, and reporting it alongside the p-value tells readers what a p-value can’t: how big the difference or association is <span class="citation" data-cites="fritz2012">(<a href="#ref-fritz2012" role="doc-biblioref">Fritz, Morris and Richler, 2012</a>)</span>.</p>
+<div id="tbl-effect-sizes" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-effect-sizes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;13: An effect size for each test
+</figcaption>
+<div aria-describedby="tbl-effect-sizes-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Test (Tutorial 4)</th>
+<th>Effect size</th>
+<th>What it measures</th>
+<th>Rough guide: small, medium, large</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Welch’s t-test</td>
+<td>Cohen’s <em>d</em></td>
+<td>Difference in means, in standard deviations</td>
+<td>0.2, 0.5, 0.8 <span class="citation" data-cites="cohen1988">(<a href="#ref-cohen1988" role="doc-biblioref">Cohen, 1988</a>)</span></td>
+</tr>
+<tr class="even">
+<td>Wilcoxon rank-sum</td>
+<td>Rank-biserial correlation</td>
+<td>How often one group’s values beat the other’s, from −1 to 1 <span class="citation" data-cites="kerby2014">(<a href="#ref-kerby2014" role="doc-biblioref">Kerby, 2014</a>)</span></td>
+<td>—</td>
+</tr>
+<tr class="odd">
+<td>One-way ANOVA</td>
+<td>η² (eta squared)</td>
+<td>Share of the variation explained by the groups</td>
+<td>0.01, 0.06, 0.14 <span class="citation" data-cites="cohen1988">(<a href="#ref-cohen1988" role="doc-biblioref">Cohen, 1988</a>)</span></td>
+</tr>
+<tr class="even">
+<td>Kruskal-Wallis</td>
+<td>η²<sub>H</sub></td>
+<td>The same idea, from the ranks</td>
+<td>0.01, 0.06, 0.14 <span class="citation" data-cites="tomczak2014">(<a href="#ref-tomczak2014" role="doc-biblioref">Tomczak and Tomczak, 2014</a>)</span></td>
+</tr>
+<tr class="odd">
+<td>Paired t-test</td>
+<td>Cohen’s <em>d</em><sub>z</sub></td>
+<td>Mean change, in standard deviations of the change</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Chi-square</td>
+<td>Cramér’s <em>V</em></td>
+<td>Strength of association, from 0 to 1</td>
+<td>depends on the table’s size</td>
+</tr>
+<tr class="odd">
+<td>Fisher’s exact</td>
+<td>Odds ratio</td>
+<td>How much higher the odds are in one group</td>
+<td>—</td>
+</tr>
+<tr class="even">
+<td>Correlation</td>
+<td><em>r</em> or ρ</td>
+<td>Already an effect size</td>
+<td>0.1, 0.3, 0.5 <span class="citation" data-cites="cohen1988">(<a href="#ref-cohen1988" role="doc-biblioref">Cohen, 1988</a>)</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<p>As in Tutorial 4, treat the “small, medium, large” labels as a last resort. Whether an effect matters depends on what was measured: compare it with differences that would change a decision, and report it in the original units where you can.</p>
+<p>Each one is a line or two of R. Using the examples from Tutorial 4 and this tutorial:</p>
+<p><strong>Rank-biserial correlation (Wilcoxon).</strong> It’s 1 minus twice the W statistic divided by the number of possible pairs between the groups. For Tutorial 4’s neutrophil comparison between active TB and LTBI:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>active_vs_ltbi <span class="ot">&lt;-</span> baseline <span class="sc">|&gt;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(tb_diagnosis <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"Active TB"</span>, <span class="st">"LTBI"</span>), <span class="sc">!</span><span class="fu">is.na</span>(neutrophils_percent)) <span class="sc">|&gt;</span></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">tb_diagnosis =</span> <span class="fu">droplevels</span>(tb_diagnosis))</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>w  <span class="ot">&lt;-</span> <span class="fu">wilcox.test</span>(neutrophils_percent <span class="sc">~</span> tb_diagnosis, <span class="at">data =</span> active_vs_ltbi, <span class="at">exact =</span> <span class="cn">FALSE</span>)<span class="sc">$</span>statistic</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>n1 <span class="ot">&lt;-</span> <span class="fu">sum</span>(active_vs_ltbi<span class="sc">$</span>tb_diagnosis <span class="sc">==</span> <span class="st">"LTBI"</span>)</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>n2 <span class="ot">&lt;-</span> <span class="fu">sum</span>(active_vs_ltbi<span class="sc">$</span>tb_diagnosis <span class="sc">==</span> <span class="st">"Active TB"</span>)</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a><span class="fu">unname</span>(<span class="dv">1</span> <span class="sc">-</span> <span class="dv">2</span> <span class="sc">*</span> w <span class="sc">/</span> (n1 <span class="sc">*</span> n2))   <span class="co"># unname() drops the label "W" that R carries over</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 1</code></pre>
+</div>
+</div>
+<p>A value of 1 is the largest possible: <strong>every</strong> active TB participant had a higher neutrophil percentage than <strong>every</strong> LTBI participant, which is what W = 0 meant in Tutorial 4.</p>
+<p><strong>η² (ANOVA).</strong> The between-group sum of squares divided by the total. For the macrophage counts in section 4:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>ss <span class="ot">&lt;-</span> <span class="fu">summary</span>(macrophage_anova)[[<span class="dv">1</span>]][[<span class="st">"Sum Sq"</span>]]</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>ss[<span class="dv">1</span>] <span class="sc">/</span> <span class="fu">sum</span>(ss)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.300154</code></pre>
+</div>
+</div>
+<p>Diagnosis group accounts for about 30% of the person-to-person variation in macrophage counts.</p>
+<p><strong>η²<sub>H</sub> (Kruskal-Wallis).</strong> (H − k + 1) / (n − k), where H is the Kruskal-Wallis statistic, k the number of groups and n the number of people <span class="citation" data-cites="tomczak2014">(<a href="#ref-tomczak2014" role="doc-biblioref">Tomczak and Tomczak, 2014</a>)</span>. For the macrophage percentages:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>kw <span class="ot">&lt;-</span> <span class="fu">kruskal.test</span>(macrophages_percent <span class="sc">~</span> tb_diagnosis, <span class="at">data =</span> baseline)</span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>n  <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="sc">!</span><span class="fu">is.na</span>(baseline<span class="sc">$</span>macrophages_percent))</span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>k  <span class="ot">&lt;-</span> <span class="fu">nlevels</span>(baseline<span class="sc">$</span>tb_diagnosis)</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a><span class="fu">unname</span>((kw<span class="sc">$</span>statistic <span class="sc">-</span> k <span class="sc">+</span> <span class="dv">1</span>) <span class="sc">/</span> (n <span class="sc">-</span> k))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.8200947</code></pre>
+</div>
+</div>
+<p><code>rstatix::kruskal_effsize()</code> gives the same number.</p>
+<p><strong>Cohen’s <em>d</em><sub>z</sub> (paired).</strong> The mean change divided by the standard deviation of the changes <span class="citation" data-cites="lakens2013">(<a href="#ref-lakens2013" role="doc-biblioref">Lakens, 2013</a>)</span>. For Tutorial 4’s neutrophil change between baseline and month 6 in active TB:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>neutrophils_paired <span class="ot">&lt;-</span> cell_counts <span class="sc">|&gt;</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(visit <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"Baseline"</span>, <span class="st">"Month6"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inner_join</span>(<span class="fu">select</span>(metadata, pt_id, tb_diagnosis), <span class="at">by =</span> <span class="st">"pt_id"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(tb_diagnosis <span class="sc">==</span> <span class="st">"Active TB"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(pt_id, visit, neutrophils_percent) <span class="sc">|&gt;</span></span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> visit, <span class="at">values_from =</span> neutrophils_percent) <span class="sc">|&gt;</span></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(Baseline), <span class="sc">!</span><span class="fu">is.na</span>(Month6)) <span class="sc">|&gt;</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">change =</span> Month6 <span class="sc">-</span> Baseline)</span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a><span class="fu">mean</span>(neutrophils_paired<span class="sc">$</span>change) <span class="sc">/</span> <span class="fu">sd</span>(neutrophils_paired<span class="sc">$</span>change)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] -0.6191979</code></pre>
+</div>
+</div>
+<p>Negative because neutrophils fell. Don’t compare <em>d</em><sub>z</sub> directly with an ordinary Cohen’s <em>d</em>: it’s measured against the spread of the <strong>changes</strong>, which is usually much smaller than the spread between people (the same reason paired designs need fewer people).</p>
+<p><strong>Cramér’s <em>V</em> (chi-square).</strong> The square root of the chi-square statistic divided by n × (the smaller of rows − 1 and columns − 1). For the chest X-ray table:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>x2 <span class="ot">&lt;-</span> <span class="fu">unname</span>(cxr_test<span class="sc">$</span>statistic)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a><span class="fu">sqrt</span>(x2 <span class="sc">/</span> (<span class="fu">sum</span>(cxr_table) <span class="sc">*</span> (<span class="fu">min</span>(<span class="fu">dim</span>(cxr_table)) <span class="sc">-</span> <span class="dv">1</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 0.72071</code></pre>
+</div>
+</div>
+<p>A strong association: in this data, chest X-ray findings track diagnosis closely.</p>
+<p><strong>The odds ratio</strong> comes with <code>fisher.test()</code>, with its confidence interval (Tutorial 4, section 7), and <strong>correlations</strong> are their own effect size (section 8).</p>
+</section>
+<section id="planning-a-study-with-several-tests" class="level2">
+<h2 class="anchored" data-anchor-id="planning-a-study-with-several-tests">8. Planning a study with several tests</h2>
+<p>Corrections make each test stricter, so a study that will correct for several tests needs more people to detect the same difference. Plan for it by using the corrected significance level in the power calculation. With Bonferroni, that’s 0.05 divided by the number of tests.</p>
+<p>Take Tutorial 4’s BMI comparison: how many people per group does it take to detect a 1 kg/m² difference with 80% power at α = 0.05, as in Tutorial 4, and how many if BMI is one of nine measurements, each tested at 0.05 / 9?</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>two_groups <span class="ot">&lt;-</span> baseline <span class="sc">|&gt;</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(tb_diagnosis <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"Control"</span>, <span class="st">"Active TB"</span>), <span class="sc">!</span><span class="fu">is.na</span>(bmi))</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>pooled_sd <span class="ot">&lt;-</span> two_groups <span class="sc">|&gt;</span></span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(tb_diagnosis) <span class="sc">|&gt;</span></span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n =</span> <span class="fu">n</span>(), <span class="at">sd =</span> <span class="fu">sd</span>(bmi)) <span class="sc">|&gt;</span></span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">with</span>(<span class="fu">sqrt</span>(<span class="fu">sum</span>((n <span class="sc">-</span> <span class="dv">1</span>) <span class="sc">*</span> sd<span class="sc">^</span><span class="dv">2</span>) <span class="sc">/</span> (<span class="fu">sum</span>(n) <span class="sc">-</span> <span class="dv">2</span>)))</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>n_one  <span class="ot">&lt;-</span> <span class="fu">power.t.test</span>(<span class="at">delta =</span> <span class="dv">1</span>, <span class="at">sd =</span> pooled_sd, <span class="at">power =</span> <span class="fl">0.80</span>, <span class="at">sig.level =</span> <span class="fl">0.05</span>)<span class="sc">$</span>n</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>n_nine <span class="ot">&lt;-</span> <span class="fu">power.t.test</span>(<span class="at">delta =</span> <span class="dv">1</span>, <span class="at">sd =</span> pooled_sd, <span class="at">power =</span> <span class="fl">0.80</span>, <span class="at">sig.level =</span> <span class="fl">0.05</span> <span class="sc">/</span> <span class="dv">9</span>)<span class="sc">$</span>n</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a><span class="fu">ceiling</span>(<span class="fu">c</span>(<span class="at">one_test =</span> n_one, <span class="at">nine_tests =</span> n_nine))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="tbl-sample-size" class="cell quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-sample-size-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;14: People needed per group to detect a 1 kg/m² difference in BMI with 80% power
+</figcaption>
+<div aria-describedby="tbl-sample-size-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<div class="cell-output-display">
+<table class="cell caption-top table table-sm table-striped small">
+<thead>
+<tr class="header">
+<th style="text-align: right;">one_test</th>
+<th style="text-align: right;">nine_tests</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: right;">549</td>
+<td style="text-align: right;">914</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</figure>
+</div>
+</div>
+<p>One test needs 549 people per group, as Tutorial 4 found; nine need 914, about 66% more. Holm and BH are less strict than Bonferroni, so this is a cautious estimate. For three or more groups, <code>power.anova.test()</code> does the same job as <code>power.t.test()</code>. The article <a href="../../writing/power-calculations/index.html">Power calculations: why you need one, and how to do it</a> covers choosing the effect size, the <code>pwr</code> package, and simulating power when no formula fits, including a whole cytokine panel corrected with BH.</p>
+</section>
+<section id="report-a-result" class="level2">
+<h2 class="anchored" data-anchor-id="report-a-result">9. Report a result</h2>
+<p>A post hoc result reports the overall test first, then the pairs that differ, the correction used, and an effect size:</p>
+<blockquote class="blockquote">
+<p>Absolute macrophage counts differed between diagnosis groups (one-way ANOVA, F(3, 413) = 59.0, p &lt; 0.001, η² = 0.30). Tukey’s test showed lower counts in active TB than in every other group (all adjusted p &lt; 0.001); LTBI and controls did not differ (mean difference -3,500, 95% CI -7,400 to 500, adjusted p = 0.12).</p>
+</blockquote>
+<ul>
+<li>Name the correction (Holm, BH, Tukey’s test) and how many tests it covered.</li>
+<li>Say which comparisons were planned in advance and which were exploratory.</li>
+<li>Give adjusted p-values, or say clearly when p-values are unadjusted.</li>
+</ul>
+</section>
+<section id="quick-reference" class="level2">
+<h2 class="anchored" data-anchor-id="quick-reference">Quick reference</h2>
+<div id="tbl-quick-reference" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-quick-reference-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;15: Quick reference: follow-up tests, corrections and effect sizes
+</figcaption>
+<div aria-describedby="tbl-quick-reference-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Situation</th>
+<th>Follow-up or correction</th>
+<th>R function</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Several tests answering one question</td>
+<td>Holm (family-wise) or BH (false discovery rate)</td>
+<td><code>p.adjust(p, method = "holm")</code>, <code>"BH"</code></td>
+</tr>
+<tr class="even">
+<td>Significant ANOVA: which groups differ?</td>
+<td>Tukey’s test</td>
+<td><code>TukeyHSD(aov(y ~ group))</code></td>
+</tr>
+<tr class="odd">
+<td>Significant Kruskal-Wallis: which groups differ?</td>
+<td>Dunn’s test</td>
+<td><code>rstatix::dunn_test(data, y ~ group)</code></td>
+</tr>
+<tr class="even">
+<td>Significant chi-square, bigger than 2 × 2</td>
+<td>Standardised residuals; pairwise proportions</td>
+<td><code>chisq.test(t)$stdres</code>, <code>pairwise.prop.test(x, n)</code></td>
+</tr>
+<tr class="odd">
+<td>How big is a Wilcoxon difference?</td>
+<td>Rank-biserial correlation</td>
+<td><code>1 - 2 * W / (n1 * n2)</code></td>
+</tr>
+<tr class="even">
+<td>How big is an ANOVA effect?</td>
+<td>η²</td>
+<td>between SS ÷ total SS</td>
+</tr>
+<tr class="odd">
+<td>How big is a Kruskal-Wallis effect?</td>
+<td>η²<sub>H</sub></td>
+<td><code>(H - k + 1) / (n - k)</code>, <code>rstatix::kruskal_effsize()</code></td>
+</tr>
+<tr class="even">
+<td>How big is a paired change?</td>
+<td>Cohen’s <em>d</em><sub>z</sub></td>
+<td>mean change ÷ SD of the changes</td>
+</tr>
+<tr class="odd">
+<td>How strong is a chi-square association?</td>
+<td>Cramér’s <em>V</em></td>
+<td><code>sqrt(X2 / (n * (min(dim(t)) - 1)))</code></td>
+</tr>
+<tr class="even">
+<td>Sample size with several tests</td>
+<td>Power at the corrected α</td>
+<td><code>power.t.test(..., sig.level = 0.05 / k)</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+</section>
+<section id="common-pitfalls" class="level2">
+<h2 class="anchored" data-anchor-id="common-pitfalls">Common pitfalls</h2>
+<div id="tbl-pitfalls" class="quarto-float quarto-figure quarto-figure-center anchored">
+<figure class="quarto-float quarto-float-tbl figure">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="tbl-pitfalls-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+Table&nbsp;16: Common pitfalls with multiple testing and post hoc tests
+</figcaption>
+<div aria-describedby="tbl-pitfalls-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 33%">
+<col style="width: 33%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Problem</th>
+<th>Symptom</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Testing many things, reporting the significant ones</td>
+<td>Findings that don’t replicate</td>
+<td>Plan the tests in advance; correct for every test in the family</td>
+</tr>
+<tr class="even">
+<td>Correcting only the significant p-values</td>
+<td>The correction looks small</td>
+<td>Correct across all the tests that were run</td>
+</tr>
+<tr class="odd">
+<td>Post hoc tests after a non-significant overall test</td>
+<td>Hunting for a pair that differs</td>
+<td>Stop at the overall test, or report the pairs as exploratory</td>
+</tr>
+<tr class="even">
+<td>Separate t-tests or Wilcoxon tests on every pair</td>
+<td>Too many false positives</td>
+<td>Use Tukey’s or Dunn’s test</td>
+</tr>
+<tr class="odd">
+<td>Switching post hoc test until one gives p &lt; 0.05</td>
+<td>Inflated false-positive rate</td>
+<td>Choose the follow-up test before running it <span class="citation" data-cites="childs2021">(<a href="#ref-childs2021" role="doc-biblioref">Childs, Hindle and Warren, 2021, sec.25.6</a>)</span></td>
+</tr>
+<tr class="even">
+<td>Reporting p-values without effect sizes</td>
+<td>Readers can’t judge importance</td>
+<td>Add an effect size from <a href="#tbl-effect-sizes" class="quarto-xref">Table&nbsp;13</a>, in original units where possible</td>
+</tr>
+<tr class="odd">
+<td>Comparing <em>d</em><sub>z</sub> with Cohen’s <em>d</em></td>
+<td>A paired effect looks huge</td>
+<td>Say which one you report, and why</td>
+</tr>
+</tbody>
+</table>
+</div>
+</figure>
+</div>
+<div class="series-pager">
+<p><a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">← Tutorial 4: Choosing and running statistical tests in R</a></p>
+</div>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<div id="refs" class="references csl-bib-body" role="list">
+<div id="ref-benjamini1995" class="csl-entry" role="listitem">
+Benjamini, Y. and Hochberg, Y., 1995. Controlling the false discovery rate: A practical and powerful approach to multiple testing. <em>Journal of the Royal Statistical Society: Series B (Methodological)</em>, 57(1), pp.289–300. https://doi.org/<a href="https://doi.org/10.1111/j.2517-6161.1995.tb02031.x">10.1111/j.2517-6161.1995.tb02031.x</a>.
+</div>
+<div id="ref-childs2021" class="csl-entry" role="listitem">
+Childs, D.Z., Hindle, B.J. and Warren, P.H., 2021. <em><span>APS</span> 240: Data analysis and statistics with <span>R</span></em>. [online] Available at: &lt;<a href="https://dzchilds.github.io/stats-for-bio/">https://dzchilds.github.io/stats-for-bio/</a>&gt;.
+</div>
+<div id="ref-cohen1988" class="csl-entry" role="listitem">
+Cohen, J., 1988. <em>Statistical power analysis for the behavioral sciences</em>. 2nd ed. Hillsdale, NJ: Lawrence Erlbaum Associates.
+</div>
+<div id="ref-dunn1964" class="csl-entry" role="listitem">
+Dunn, O.J., 1964. Multiple comparisons using rank sums. <em>Technometrics</em>, 6(3), pp.241–252. https://doi.org/<a href="https://doi.org/10.1080/00401706.1964.10490181">10.1080/00401706.1964.10490181</a>.
+</div>
+<div id="ref-fritz2012" class="csl-entry" role="listitem">
+Fritz, C.O., Morris, P.E. and Richler, J.J., 2012. Effect size estimates: Current use, calculations, and interpretation. <em>Journal of Experimental Psychology: General</em>, 141(1), pp.2–18. https://doi.org/<a href="https://doi.org/10.1037/a0024338">10.1037/a0024338</a>.
+</div>
+<div id="ref-holm1979" class="csl-entry" role="listitem">
+Holm, S., 1979. A simple sequentially rejective multiple test procedure. <em>Scandinavian Journal of Statistics</em>, [online] 6(2), pp.65–70. Available at: &lt;<a href="https://www.jstor.org/stable/4615733">https://www.jstor.org/stable/4615733</a>&gt;.
+</div>
+<div id="ref-kassambara2026" class="csl-entry" role="listitem">
+Kassambara, A., 2026. <em>Rstatix: Pipe-friendly framework for basic statistical tests</em>. [online] Available at: &lt;<a href="https://rpkgs.datanovia.com/rstatix/">https://rpkgs.datanovia.com/rstatix/</a>&gt;.
+</div>
+<div id="ref-kerby2014" class="csl-entry" role="listitem">
+Kerby, D.S., 2014. The simple difference formula: An approach to teaching nonparametric correlation. <em>Comprehensive Psychology</em>, 3, p.11.IT.3.1. https://doi.org/<a href="https://doi.org/10.2466/11.IT.3.1">10.2466/11.IT.3.1</a>.
+</div>
+<div id="ref-lakens2013" class="csl-entry" role="listitem">
+Lakens, D., 2013. Calculating and reporting effect sizes to facilitate cumulative science: A practical primer for t-tests and <span>ANOVAs</span>. <em>Frontiers in Psychology</em>, 4, p.863. https://doi.org/<a href="https://doi.org/10.3389/fpsyg.2013.00863">10.3389/fpsyg.2013.00863</a>.
+</div>
+<div id="ref-shan2017" class="csl-entry" role="listitem">
+Shan, G. and Gerstenberger, S., 2017. Fisher’s exact approach for post hoc analysis of a chi-squared test. <em>PLoS ONE</em>, 12(12), p.e0188709. https://doi.org/<a href="https://doi.org/10.1371/journal.pone.0188709">10.1371/journal.pone.0188709</a>.
+</div>
+<div id="ref-tomczak2014" class="csl-entry" role="listitem">
+Tomczak, M. and Tomczak, E., 2014. The need to report effect size estimates revisited. <span>An</span> overview of some recommended measures of effect size. <em>Trends in Sport Sciences</em>, 1(21), pp.19–25.
+</div>
+<div id="ref-vu2020" class="csl-entry" role="listitem">
+Vu, J. and Harrington, D., 2020. <em>Introductory statistics for the life and biomedical sciences</em>. 1st ed. [online] OpenIntro. Available at: &lt;<a href="https://www.openintro.org/book/biostat/">https://www.openintro.org/book/biostat/</a>&gt;.
+</div>
+</div>
+</section>
+<section id="next" class="level2">
+<h2 class="anchored" data-anchor-id="next">Next</h2>
+<p>Tutorial 6 (coming soon) moves from comparing groups to modelling: linear and logistic regression, for questions with more than one explanatory variable.</p>
+<p>← Back to <a href="../../tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Tutorial 4: Statistical tests</a></p>
+
+
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/devonallies\.co\.za\/");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+</div> <!-- /content -->
+<script src="../../assets/js/share.js"></script><script src="../../assets/js/series-panel.js"></script>
+
+
+
+
+</body></html>

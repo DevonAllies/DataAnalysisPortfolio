@@ -83,7 +83,7 @@ CNAME                  custom domain for GitHub Pages (copied into docs/)
 index.qmd              home page, with hand-picked featured projects
 about.qmd              About page
 projects.qmd           project listing: newest first, with tag filters and search
-tutorials.qmd          tutorial series page: banner, data downloads, numbered list (by each tutorial's `order` field), roadmap
+tutorials.qmd          tutorials overview, linking the two track pages (tutorials/data-science/, tutorials/command-line/)
 resources.qmd          free books, package documentation, tools and bioinformatics links
 publications.qmd       Publications & Writing page
 contact.qmd            Contact page: form sent by FormSubmit (formsubmit.co) to my inbox

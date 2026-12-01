@@ -1,0 +1,583 @@
+---
+title: "Which groups differ? Post hoc tests, multiple testing and effect sizes in R"
+subtitle: "Tutorial 5: what to do after a significant result, how to correct for many tests, and how big each effect is"
+author: "Devon Allies"
+date: 2026-12-01
+order: 5
+series: data-science
+series-part: 5
+filters:
+  - ../../assets/lua/series.lua
+description: "Follow up the tests from Tutorial 4 in R on the cleaned BAL study data: why many tests inflate false positives, correcting p-values with Bonferroni, Holm and Benjamini-Hochberg, post hoc tests after ANOVA (Tukey), Kruskal-Wallis (Dunn) and chi-square (residuals and pairwise proportions), an effect size for every test, and sample sizes when several tests are planned."
+categories: [R, Statistics]
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+---
+
+::: {.callout-note}
+## What you'll learn
+
+- Why running many tests makes false positives likely, and how quickly the risk grows
+- Correct p-values for many tests with Bonferroni, Holm or Benjamini-Hochberg, and when to use each
+- Find which groups differ after a significant ANOVA (Tukey's test), Kruskal-Wallis test (Dunn's test) or chi-square test (residuals and pairwise comparisons)
+- Measure how big an effect is for every test in [Tutorial 4](../04-statistical-tests-in-r/statistical-tests-in-r.qmd), and read the result
+- Plan a sample size when several tests will be corrected
+:::
+
+::: {.callout-important appearance="simple"}
+## Simulated data
+
+This tutorial uses the **cleaned** version of the simulated BAL study from [Tutorial 3](../03-clean-data-in-r/clean-data-in-r.qmd), the same files as Tutorial 4. No row describes a real person, and the results describe the simulation, not real patients.
+
+[Download bal_metadata_clean.csv](../data/bal_metadata_clean.csv){.btn .btn-sm .btn-outline-primary}
+[Download bal_cell_counts_clean.csv](../data/bal_cell_counts_clean.csv){.btn .btn-sm .btn-outline-primary}
+:::
+
+## 1. Set up
+
+The setup is the same as Tutorial 4's, plus one package. Most of the tests here are part of base R; **rstatix** [@kassambara2026] adds Dunn's test, which base R doesn't have. Install it once with `install.packages("rstatix")`.
+
+```{r}
+#| label: packages
+library(readr)    # read the CSV files
+library(dplyr)    # data manipulation
+library(tidyr)    # reshape data for paired measurements
+library(ggplot2)  # plots
+library(here)     # file paths from the project root
+library(rstatix)  # Dunn's test (section 5)
+```
+
+```{r}
+#| label: kable-output
+#| include: false
+# Show R's tables as formatted tables on this page (see tutorials/_kable-output.R)
+source(here::here("tutorials", "_kable-output.R"))
+```
+
+```{r}
+#| label: paths
+#| eval: false
+metadata_path <- here("data", "bal_metadata_clean.csv")
+cells_path    <- here("data", "bal_cell_counts_clean.csv")
+```
+
+```{r}
+#| label: paths-site
+#| echo: false
+# On this website, the files live in tutorials/data/
+metadata_path <- here("tutorials", "data", "bal_metadata_clean.csv")
+cells_path    <- here("tutorials", "data", "bal_cell_counts_clean.csv")
+```
+
+```{r}
+#| label: load
+metadata <- read_csv(metadata_path, show_col_types = FALSE) |>
+  mutate(
+    tb_diagnosis   = factor(tb_diagnosis, levels = c("Control", "LTBI", "Active TB", "Indeterminate")),
+    hiv_status     = factor(hiv_status, levels = c("Negative", "Positive")),
+    smoking_status = factor(smoking_status, levels = c("Never", "Former", "Current"))
+  )
+
+cell_counts <- read_csv(cells_path, show_col_types = FALSE) |>
+  mutate(visit = factor(visit, levels = c("Baseline", "Month3", "Month6", "Month12")))
+
+# One row per participant: their details plus their baseline cell counts
+baseline <- metadata |>
+  inner_join(filter(cell_counts, visit == "Baseline"), by = "pt_id")
+```
+
+## 2. The problem with many tests
+
+Every test run at α = 0.05 has a 5% chance of a false positive when there's no real difference. That's the deal you accept for one test. Run several, and the chance that **at least one** of them is a false positive grows quickly [@vu2020, section 5.5]:
+
+```{r}
+#| label: tbl-fwer
+#| tbl-cap: "Chance of at least one false positive when every null hypothesis is true (independent tests, α = 0.05)"
+tests <- c(1, 3, 6, 9, 20)
+tibble(`Number of tests` = tests,
+       `Chance of at least one false positive` = scales::percent(1 - 0.95^tests, accuracy = 1))
+```
+
+That chance is the **family-wise error rate**: the error rate across the whole family of tests, rather than for each one. Comparing four diagnosis groups two at a time is already six tests. Comparing nine measurements between two groups is nine.
+
+There are two ways to deal with it. **Plan fewer tests:** decide before looking at the data which comparisons answer your question, and test only those. And **correct for the tests you do run**, which is what the rest of this tutorial does.
+
+## 3. Correcting p-values for many tests
+
+::: {.callout-note appearance="simple"}
+## About multiple-testing corrections
+
+**What they do:** make each p-value larger, by an amount that depends on how many tests were run, so the family as a whole keeps a sensible error rate. Compare the **adjusted** p-values with 0.05 as usual.
+
+**The three you'll meet most:**
+
+- **Bonferroni** multiplies each p-value by the number of tests (capped at 1). It controls the family-wise error rate, and it's simple, but it's strict: with many tests it misses real effects [@vu2020, section 5.5].
+- **Holm** [@holm1979] also controls the family-wise error rate, but works through the p-values from smallest to largest and corrects each one a little less than the one before. It's always at least as powerful as Bonferroni, with the same guarantee, so there's little reason to use plain Bonferroni instead.
+- **Benjamini-Hochberg** (BH) [@benjamini1995] controls a different quantity, the **false discovery rate**: the expected proportion of false positives *among the results you call significant*. It's less strict, so it suits screening many measurements (a cytokine panel, thousands of genes) where a few false leads are acceptable and missing real effects is costly.
+
+**Use it when:** you run several tests that answer the same question, and you'd count *any* significant result as a finding.
+
+**In R:** `p.adjust(p_values, method = "bonferroni")`, `"holm"` or `"BH"`.
+
+**Read more:** @vu2020 [section 5.5] ([free PDF](https://www.openintro.org/book/biostat/)), and the [multiple testing section](../../writing/choosing-statistics-for-cytokine-data/index.qmd) of *Choosing the right statistics for cytokine data*, which applies BH to a cytokine panel.
+:::
+
+**Question:** do smokers' baseline measurements differ from those of people who have never smoked? Nine measurements, each compared between current smokers and never-smokers with a Wilcoxon rank-sum test, is nine tests:
+
+```{r}
+#| label: tbl-smoking-tests
+#| tbl-cap: "Raw and adjusted p-values for nine measurements, current smokers against never-smokers"
+smokers <- baseline |>
+  filter(smoking_status %in% c("Never", "Current")) |>
+  mutate(smoking_status = droplevels(smoking_status))
+
+measurements <- c("bmi", "age", "total_cells", "macrophages_percent", "lymphocytes_percent",
+                  "neutrophils_percent", "eosinophils_percent", "basophils_percent", "mast_cells_percent")
+
+# One Wilcoxon test per measurement; keep each p-value
+p_values <- sapply(measurements, \(m) {
+  wilcox.test(smokers[[m]] ~ smokers$smoking_status, exact = FALSE)$p.value
+})
+
+tibble(measurement = measurements,
+       raw         = p_values,
+       bonferroni  = p.adjust(p_values, method = "bonferroni"),
+       holm        = p.adjust(p_values, method = "holm"),
+       BH          = p.adjust(p_values, method = "BH")) |>
+  mutate(across(raw:BH, \(p) round(p, 3)))
+```
+
+```{r}
+#| label: smoking-numbers
+#| include: false
+raw_sig  <- names(p_values)[p_values < 0.05]
+holm_min <- min(p.adjust(p_values, method = "holm"))
+bh_min   <- min(p.adjust(p_values, method = "BH"))
+stopifnot(identical(raw_sig, c("macrophages_percent", "lymphocytes_percent")), holm_min > 0.05, bh_min > 0.05,
+          isTRUE(all.equal(holm_min, bh_min)), isTRUE(all.equal(holm_min, 9 * min(p_values))))
+```
+
+**Reading the table:** each row is one measurement. `raw` is its p-value from the Wilcoxon test, before any correction. The other three columns are the same p-value adjusted for the nine tests, and those are the ones to compare with 0.05:
+
+- `bonferroni` multiplies each p-value by 9. A probability can't be more than 1, so anything that would go above 1 is shown as 1, which is why most of the column reads 1.000.
+- `holm` multiplies the smallest p-value by 9, the next smallest by 8, and so on down to the largest, which is multiplied by 1. It also makes sure an adjusted value is never smaller than the one before it in that order, so neighbouring values can come out the same (0.681 twice here).
+- `BH` ranks the p-values and scales each one by 9 divided by its rank, so the smallest is multiplied by 9 and the largest isn't changed at all. Values can tie here too, for the same reason.
+
+Before correction, two measurements look different: macrophage percentage (p = `r round(p_values[["macrophages_percent"]], 3)`) and lymphocyte percentage (p = `r round(p_values[["lymphocytes_percent"]], 3)`). After correction, **neither is below 0.05 by any method**: the smallest adjusted p-value, for macrophages, is `r round(holm_min, 3)` with both Holm and BH (for the smallest p-value, both multiply by the number of tests, 9).
+
+That doesn't prove smoking has no effect on BAL cells. It means that, having looked at nine measurements, two p-values of this size are about what chance alone could produce, so this data isn't convincing evidence. If smoking and macrophages were the question the study was designed to answer, that one test would have been planned in advance, and its p-value wouldn't need correcting for the eight others.
+
+::: {.callout-tip}
+Decide what counts as the "family" before you test. Correcting across every test in a paper is too strict; correcting only the ones that came out significant is wrong. A family is usually the set of tests that answer one question, such as "do smokers differ?" or "which diagnosis groups differ?".
+:::
+
+## 4. After a significant ANOVA: Tukey's test
+
+A significant ANOVA says that at least one group mean differs, not which. **Post hoc** tests compare the groups two at a time, with the correction built in.
+
+::: {.callout-note appearance="simple"}
+## About Tukey's test
+
+**What it does:** Tukey's honestly significant difference (HSD) test compares every pair of group means after an ANOVA, and adjusts the p-values and confidence intervals so the family-wise error rate stays at 5% across all the pairs [@childs2021, chapter 25]. It's conservative: false positives are rare, at the cost of missing some smaller real differences.
+
+**Use it when:** a one-way ANOVA was the right test (Tutorial 4, section 5) and it was significant, and you want to compare every group with every other.
+
+**Assumptions:** the same as the ANOVA: independent observations, roughly normal values in each group, and similar spread.
+
+**In R:** `TukeyHSD(aov_result)`
+
+**Read more:** [chapter 25](https://dzchilds.github.io/stats-for-bio/multiple-comparison-tests.html) of @childs2021, including what to do when the ANOVA is significant but no pair is.
+:::
+
+**Question:** does the absolute number of macrophages in the BAL sample differ between the diagnosis groups, and if so, which? Unlike the percentages, the absolute counts look roughly normal within each group, so ANOVA fits:
+
+```{r}
+#| label: fig-macrophage-counts
+#| fig-cap: "Absolute macrophage count at baseline by TB diagnosis. Each grey point is one person; the dark points and lines are each group's mean and its 95% confidence interval (mean ± 1.96 standard errors), which is what ANOVA and Tukey's test compare."
+#| fig-height: 4
+ggplot(baseline, aes(tb_diagnosis, macrophages_abs)) +
+  geom_point(position = position_jitter(width = 0.15, seed = 1),   # seed: the same spread every time
+             alpha = 0.25, colour = "grey50", na.rm = TRUE) +
+  stat_summary(fun.data = mean_se, fun.args = list(mult = 1.96),     # mean ± 1.96 standard errors
+               colour = "#0F4C5C", linewidth = 1, size = 0.8, na.rm = TRUE) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  labs(x = NULL, y = "Macrophages (absolute count)") +
+  theme_minimal()
+```
+
+```{r}
+#| label: tbl-macrophage-groups
+#| tbl-cap: "Absolute macrophage count by diagnosis group, with Shapiro-Wilk p-values"
+baseline |>
+  group_by(tb_diagnosis) |>
+  summarise(n    = sum(!is.na(macrophages_abs)),
+            mean = mean(macrophages_abs, na.rm = TRUE),
+            sd   = sd(macrophages_abs, na.rm = TRUE),
+            shapiro_p = shapiro.test(macrophages_abs)$p.value)
+```
+
+`n` is the number of people in each group with a recorded macrophage count, `mean` and `sd` are in the same units as the count, and `shapiro_p` is each group's Shapiro-Wilk p-value (Tutorial 4, section 3). Every group's Shapiro-Wilk p-value is above 0.05, and in @fig-macrophage-counts the points spread roughly evenly above and below each mean. The active TB group's spread is smaller than the others', though not dramatically so; with groups this size, ANOVA copes. The ANOVA first:
+
+```{r}
+#| label: tbl-macrophage-anova
+#| tbl-cap: "One-way ANOVA of absolute macrophage count by diagnosis group"
+macrophage_anova <- aov(macrophages_abs ~ tb_diagnosis, data = baseline)
+summary(macrophage_anova)
+```
+
+```{r}
+#| label: anova-numbers
+#| include: false
+aov_tab <- summary(macrophage_anova)[[1]]
+n_missing_aov <- length(macrophage_anova$na.action)
+```
+
+**Reading the ANOVA table:** the first row, `tb_diagnosis`, describes the differences **between** the groups; `Residuals` describes the variation **within** them, between people in the same group.
+
+- `Df` (degrees of freedom): the number of groups minus 1 (`r aov_tab$Df[1]`), and the number of people minus the number of groups (`r aov_tab$Df[2]`).
+- `Sum Sq` and `Mean Sq`: the amount of variation in each row, and that amount divided by its degrees of freedom. The counts are large numbers, so their squares are huge, and R prints them in scientific notation: `2.243e+10` means 2.243 × 10^10^.
+- `F value`: the between-group `Mean Sq` divided by the within-group one, here `r sprintf("%.1f", aov_tab[["F value"]][1])`. The further above 1, the more the group means differ compared with the spread inside the groups.
+- `Pr(>F)`: the p-value. `<2e-16` is the smallest number R prints: the p-value is smaller than that, not exactly 0.
+- In RStudio's console you'll also see stars after the p-value, explained by the `Signif. codes` line underneath (`***` is below 0.001), and the note `83 observations deleted due to missingness`: the `r n_missing_aov` people with no macrophage count were left out, as the `n` column above showed.
+
+The p-value is far below 0.05, so at least one group mean differs. Now Tukey's test, on the same fitted ANOVA:
+
+```{r}
+#| label: tbl-tukey
+#| tbl-cap: "Tukey's test: every pair of diagnosis groups"
+TukeyHSD(macrophage_anova)
+```
+
+```{r}
+#| label: tukey-numbers
+#| include: false
+tukey <- as.data.frame(TukeyHSD(macrophage_anova)$tb_diagnosis)
+tk <- function(pair, col) tukey[pair, col]
+stopifnot(tk("LTBI-Control", "p adj") > 0.05, tk("Indeterminate-LTBI", "p adj") > 0.05,
+          sum(tukey[["p adj"]] < 0.05) == 4)
+```
+
+In the console, the output starts by naming the method, "95% family-wise confidence level", and the ANOVA it used (`Fit:`). The family-wise level means the intervals are built so that, **together**, all six contain their true differences 95% of the time, not each one on its own. Then each row is one pair of groups. `diff` is the difference in means (the second group named minus the first), `lwr` and `upr` are its 95% confidence interval, adjusted for the six comparisons, and `p adj` is the adjusted p-value. A `p adj` shown as `<1e-07` (`0.0000000` in the console) is too small to show at seven decimal places, not exactly zero.
+
+- **Active TB differs from every other group.** Its mean is about `r format(round(-tk("Active TB-Control", "diff"), -2), big.mark = ",")` lower than the controls', and the interval doesn't come near zero.
+- **Indeterminate differs from controls** (p = `r round(tk("Indeterminate-Control", "p adj"), 3)`) but not from LTBI (p = `r round(tk("Indeterminate-LTBI", "p adj"), 2)`).
+- **LTBI and controls don't differ** (p = `r round(tk("LTBI-Control", "p adj"), 2)`): the interval runs from about `r format(round(tk("LTBI-Control", "lwr"), -2), big.mark = ",")` to `r format(round(tk("LTBI-Control", "upr"), -2), big.mark = ",")`, which includes no difference.
+
+Plot the intervals with `plot(TukeyHSD(macrophage_anova))`: any interval that crosses zero is a pair with no evidence of a difference.
+
+::: {.callout-tip}
+If you only need to compare each group with **one** reference group (every diagnosis against controls, say), that's three comparisons rather than six, and a test built for it (Dunnett's test) is more powerful. Comparing fewer pairs always costs less in correction.
+:::
+
+## 5. After a significant Kruskal-Wallis test: Dunn's test
+
+Tutorial 4 found that macrophage *percentages* differ across the diagnosis groups (Kruskal-Wallis test), but couldn't say which groups. The rank-based follow-up is Dunn's test.
+
+::: {.callout-note appearance="simple"}
+## About Dunn's test
+
+**What it does:** compares every pair of groups using the ranks from the Kruskal-Wallis test [@dunn1964]. It keeps the ranking of **all** the groups together, which is why it's preferred to running separate Wilcoxon tests on each pair: those re-rank the data for each pair and ignore the other groups [@kassambara2026]. The p-values then need a correction; Holm's is the default in rstatix.
+
+**Use it when:** a Kruskal-Wallis test was the right test and it was significant.
+
+**Assumptions:** the same as the Kruskal-Wallis test: independent observations, an outcome you can put in order, and similarly shaped distributions if you want to talk about medians.
+
+**In R:** `rstatix::dunn_test(data, outcome ~ group, p.adjust.method = "holm")`. Base R's `pairwise.wilcox.test()` is the separate-Wilcoxon alternative.
+
+**Read more:** the [rstatix `dunn_test` page](https://rpkgs.datanovia.com/rstatix/reference/dunn_test.html), and [section 33.8](https://dzchilds.github.io/stats-for-bio/non-parametric-tests.html) of @childs2021 on why following up a Kruskal-Wallis test is harder than following up an ANOVA.
+:::
+
+```{r}
+#| label: tbl-macrophage-medians
+#| tbl-cap: "Median macrophage percentage by diagnosis group"
+baseline |>
+  group_by(tb_diagnosis) |>
+  summarise(n = sum(!is.na(macrophages_percent)),
+            median = median(macrophages_percent, na.rm = TRUE))
+```
+
+```{r}
+#| label: tbl-dunn
+#| tbl-cap: "Dunn's test with Holm correction: every pair of diagnosis groups"
+dunn_test(baseline, macrophages_percent ~ tb_diagnosis, p.adjust.method = "holm")
+```
+
+```{r}
+#| label: dunn-numbers
+#| include: false
+dunn <- dunn_test(baseline, macrophages_percent ~ tb_diagnosis, p.adjust.method = "holm")
+stopifnot(all(dunn$p.adj < 0.05))
+dunn_lc <- dunn$p.adj[dunn$group1 == "Control" & dunn$group2 == "LTBI"]
+```
+
+@tbl-macrophage-medians gives each group's median percentage. In @tbl-dunn, each row is one pair of groups:
+
+- `.y.` is the outcome tested, and `group1` and `group2` the pair; `n1` and `n2` are the number of people in each.
+- `statistic` is a z-score: how far apart the two groups' average ranks are, in standard errors. It's positive when `group2` has the higher ranks and negative when `group1` does: controls against active TB is negative because controls have the higher macrophage percentages.
+- `p` is the raw p-value and `p.adj` the Holm-adjusted one. `p.adj.signif` repeats `p.adj` as stars: `ns` for not significant, then `*` below 0.05, `**` below 0.01, `***` below 0.001 and `****` below 0.0001.
+
+For controls against LTBI, `p` and `p.adj` are the same. That's Holm at work: the largest p-value is multiplied by 1, so it doesn't change. **Every pair differs**, even after correction. Most differences are large; the smallest is between controls and LTBI (adjusted p = `r signif(dunn_lc, 2)`), whose medians are only a few percentage points apart.
+
+Compare that with the absolute counts in section 4, where controls and LTBI didn't differ. The two outcomes measure different things (the share of the cells that are macrophages, against how many macrophages there are) and the tests have different power, so both results can be right. Report the outcome you planned to analyse, not whichever gives the result you hoped for.
+
+## 6. After a significant chi-square test: which cells?
+
+For a table bigger than 2 × 2, a significant chi-square test says the two variables are associated, not where. There are two common follow-ups [@shan2017]: look at the **residuals** of each cell, or compare the groups **two at a time**.
+
+**Question:** does the chance of an abnormal chest X-ray differ between the diagnosis groups?
+
+```{r}
+#| label: tbl-cxr-counts
+#| tbl-cap: "Chest X-ray result by diagnosis group (number of people)"
+cxr <- baseline |>
+  mutate(chest_xray = if_else(cxr_finding == "Normal", "Normal", "Abnormal"))
+
+cxr_table <- table(cxr$chest_xray, cxr$tb_diagnosis)
+cxr_table
+```
+
+```{r}
+#| label: tbl-cxr-proportions
+#| tbl-cap: "Share of abnormal and normal chest X-rays within each diagnosis group"
+round(prop.table(cxr_table, margin = 2), 2)   # proportion within each diagnosis group
+```
+
+```{r}
+#| label: cxr-test
+cxr_test <- chisq.test(cxr_table)
+cxr_test
+```
+
+```{r}
+#| label: cxr-numbers
+#| include: false
+abn <- prop.table(cxr_table, margin = 2)["Abnormal", ]
+```
+
+**Reading the output:** @tbl-cxr-counts counts people, with X-ray result in the rows and diagnosis in the columns. @tbl-cxr-proportions gives the share within each diagnosis group, so each column adds up to 1. In the test result, `X-squared` is the chi-square statistic (how far the counts are from what they'd be if diagnosis made no difference), `df` is (rows − 1) × (columns − 1) = `r unname(cxr_test$parameter)`, and `p-value < 2.2e-16` means the p-value is smaller than the smallest number R prints here.
+
+Strongly associated: `r scales::percent(abn[["Active TB"]])` of people with active TB had an abnormal X-ray, against `r scales::percent(abn[["Control"]])` of controls. Now, where does it come from?
+
+### Residuals
+
+::: {.callout-note appearance="simple"}
+## About standardised residuals
+
+**What they are:** for each cell, the difference between the observed and expected count, scaled so that it follows a standard normal distribution if there's no association. `chisq.test()` returns them as `$stdres`. A value far from zero marks a cell with many more (positive) or many fewer (negative) people than expected [@shan2017].
+
+**Reading them:** each residual can be turned into a p-value with the normal distribution. There's one per cell, so correct those p-values as in section 3 [@shan2017]. Looking for the largest differences between observed and expected counts is also the plain-language advice in @childs2021 [section 32.4].
+
+**In R:** `chisq.test(table)$stdres`, then `2 * pnorm(-abs(residuals))` for the p-values.
+:::
+
+```{r}
+#| label: tbl-cxr-residuals
+#| tbl-cap: "Standardised residuals for each cell of the chest X-ray table"
+round(cxr_test$stdres, 1)
+```
+
+```{r}
+#| label: tbl-cxr-residual-p
+#| tbl-cap: "Holm-adjusted p-value for each cell's residual"
+# One p-value per cell, then a Holm correction across the cells
+residual_p <- 2 * pnorm(-abs(cxr_test$stdres))
+round(matrix(p.adjust(residual_p, method = "holm"), nrow = 2,
+             dimnames = dimnames(residual_p)), 3)
+```
+
+@tbl-cxr-residuals gives the standardised residuals, and @tbl-cxr-residual-p the Holm-adjusted p-value for each cell, rounded to three decimals, so `0` means below 0.0005. Values of the residual beyond about ±2 are the ones to look at, but use the adjusted p-values to decide. In a 2 × *k* table, the two rows' residuals are mirror images, so read one row. Active TB has many **more** abnormal X-rays than expected (residual `r round(cxr_test$stdres["Abnormal", "Active TB"], 1)`), and controls and LTBI many **fewer**. The indeterminate group's residual is close to zero: its share of abnormal X-rays is about what you'd expect if diagnosis made no difference.
+
+### Pairwise comparisons
+
+The residuals compare each group with the overall pattern. To compare groups **with each other**, test each pair of proportions and correct. `pairwise.prop.test()` takes the number of "successes" (here abnormal X-rays) and the total in each group:
+
+```{r}
+#| label: tbl-cxr-pairwise
+#| tbl-cap: "Holm-adjusted p-values for each pair of diagnosis groups (abnormal chest X-ray)"
+pairwise.prop.test(x = cxr_table["Abnormal", ],
+                   n = colSums(cxr_table),
+                   p.adjust.method = "holm")
+```
+
+```{r}
+#| label: cxr-pairwise-numbers
+#| include: false
+pp <- pairwise.prop.test(x = cxr_table["Abnormal", ], n = colSums(cxr_table), p.adjust.method = "holm")$p.value
+stopifnot(pp["LTBI", "Control"] > 0.05, sum(pp < 0.05, na.rm = TRUE) == 5)
+```
+
+**Reading the output:** @tbl-cxr-pairwise holds one Holm-adjusted p-value for each pair of groups: find the row of one group and the column of the other. Each pair appears once, so the top-right half is empty (`-`). Small values are in scientific notation: `7.7e-06` means 0.0000077, and `<2e-16` is below the smallest number R prints. In the console, the output also names the data and, on its last line, the correction (`holm`).
+
+Five of the six pairs differ. The exception is **controls against LTBI** (adjusted p = `r round(pp["LTBI", "Control"], 2)`): `r scales::percent(abn[["Control"]])` and `r scales::percent(abn[["LTBI"]])` abnormal. That fits latent infection, which by definition isn't active disease. With small counts in a pair, use Fisher's exact test on each 2 × 2 table instead, and correct the same way.
+
+## 7. How big is it? An effect size for every test
+
+Tutorial 4 measured the size of one difference with Cohen's *d*. Every test has an effect size of its own, and reporting it alongside the p-value tells readers what a p-value can't: how big the difference or association is [@fritz2012].
+
+| Test (Tutorial 4) | Effect size | What it measures | Rough guide: small, medium, large |
+|---|---|---|---|
+| Welch's t-test | Cohen's *d* | Difference in means, in standard deviations | 0.2, 0.5, 0.8 [@cohen1988] |
+| Wilcoxon rank-sum | Rank-biserial correlation | How often one group's values beat the other's, from −1 to 1 [@kerby2014] | — |
+| One-way ANOVA | η² (eta squared) | Share of the variation explained by the groups | 0.01, 0.06, 0.14 [@cohen1988] |
+| Kruskal-Wallis | η²~H~ | The same idea, from the ranks | 0.01, 0.06, 0.14 [@tomczak2014] |
+| Paired t-test | Cohen's *d*~z~ | Mean change, in standard deviations of the change | — |
+| Chi-square | Cramér's *V* | Strength of association, from 0 to 1 | depends on the table's size |
+| Fisher's exact | Odds ratio | How much higher the odds are in one group | — |
+| Correlation | *r* or ρ | Already an effect size | 0.1, 0.3, 0.5 [@cohen1988] |
+
+: An effect size for each test {#tbl-effect-sizes}
+
+As in Tutorial 4, treat the "small, medium, large" labels as a last resort. Whether an effect matters depends on what was measured: compare it with differences that would change a decision, and report it in the original units where you can.
+
+Each one is a line or two of R. Using the examples from Tutorial 4 and this tutorial:
+
+**Rank-biserial correlation (Wilcoxon).** It's 1 minus twice the W statistic divided by the number of possible pairs between the groups. For Tutorial 4's neutrophil comparison between active TB and LTBI:
+
+```{r}
+#| label: es-rank-biserial
+active_vs_ltbi <- baseline |>
+  filter(tb_diagnosis %in% c("Active TB", "LTBI"), !is.na(neutrophils_percent)) |>
+  mutate(tb_diagnosis = droplevels(tb_diagnosis))
+
+w  <- wilcox.test(neutrophils_percent ~ tb_diagnosis, data = active_vs_ltbi, exact = FALSE)$statistic
+n1 <- sum(active_vs_ltbi$tb_diagnosis == "LTBI")
+n2 <- sum(active_vs_ltbi$tb_diagnosis == "Active TB")
+
+unname(1 - 2 * w / (n1 * n2))   # unname() drops the label "W" that R carries over
+```
+
+A value of 1 is the largest possible: **every** active TB participant had a higher neutrophil percentage than **every** LTBI participant, which is what W = 0 meant in Tutorial 4.
+
+**η² (ANOVA).** The between-group sum of squares divided by the total. For the macrophage counts in section 4:
+
+```{r}
+#| label: es-eta
+ss <- summary(macrophage_anova)[[1]][["Sum Sq"]]
+ss[1] / sum(ss)
+```
+
+Diagnosis group accounts for about `r scales::percent(ss[1] / sum(ss))` of the person-to-person variation in macrophage counts.
+
+**η²~H~ (Kruskal-Wallis).** (H − k + 1) / (n − k), where H is the Kruskal-Wallis statistic, k the number of groups and n the number of people [@tomczak2014]. For the macrophage percentages:
+
+```{r}
+#| label: es-eta-h
+kw <- kruskal.test(macrophages_percent ~ tb_diagnosis, data = baseline)
+n  <- sum(!is.na(baseline$macrophages_percent))
+k  <- nlevels(baseline$tb_diagnosis)
+unname((kw$statistic - k + 1) / (n - k))
+```
+
+`rstatix::kruskal_effsize()` gives the same number.
+
+**Cohen's *d*~z~ (paired).** The mean change divided by the standard deviation of the changes [@lakens2013]. For Tutorial 4's neutrophil change between baseline and month 6 in active TB:
+
+```{r}
+#| label: es-dz
+neutrophils_paired <- cell_counts |>
+  filter(visit %in% c("Baseline", "Month6")) |>
+  inner_join(select(metadata, pt_id, tb_diagnosis), by = "pt_id") |>
+  filter(tb_diagnosis == "Active TB") |>
+  select(pt_id, visit, neutrophils_percent) |>
+  pivot_wider(names_from = visit, values_from = neutrophils_percent) |>
+  filter(!is.na(Baseline), !is.na(Month6)) |>
+  mutate(change = Month6 - Baseline)
+
+mean(neutrophils_paired$change) / sd(neutrophils_paired$change)
+```
+
+Negative because neutrophils fell. Don't compare *d*~z~ directly with an ordinary Cohen's *d*: it's measured against the spread of the **changes**, which is usually much smaller than the spread between people (the same reason paired designs need fewer people).
+
+**Cramér's *V* (chi-square).** The square root of the chi-square statistic divided by n × (the smaller of rows − 1 and columns − 1). For the chest X-ray table:
+
+```{r}
+#| label: es-cramer
+x2 <- unname(cxr_test$statistic)
+sqrt(x2 / (sum(cxr_table) * (min(dim(cxr_table)) - 1)))
+```
+
+A strong association: in this data, chest X-ray findings track diagnosis closely.
+
+**The odds ratio** comes with `fisher.test()`, with its confidence interval (Tutorial 4, section 7), and **correlations** are their own effect size (section 8).
+
+## 8. Planning a study with several tests
+
+Corrections make each test stricter, so a study that will correct for several tests needs more people to detect the same difference. Plan for it by using the corrected significance level in the power calculation. With Bonferroni, that's 0.05 divided by the number of tests.
+
+Take Tutorial 4's BMI comparison: how many people per group does it take to detect a 1 kg/m² difference with 80% power at α = 0.05, as in Tutorial 4, and how many if BMI is one of nine measurements, each tested at 0.05 / 9?
+
+```{r}
+#| label: tbl-sample-size
+#| tbl-cap: "People needed per group to detect a 1 kg/m² difference in BMI with 80% power"
+two_groups <- baseline |>
+  filter(tb_diagnosis %in% c("Control", "Active TB"), !is.na(bmi))
+pooled_sd <- two_groups |>
+  group_by(tb_diagnosis) |>
+  summarise(n = n(), sd = sd(bmi)) |>
+  with(sqrt(sum((n - 1) * sd^2) / (sum(n) - 2)))
+
+n_one  <- power.t.test(delta = 1, sd = pooled_sd, power = 0.80, sig.level = 0.05)$n
+n_nine <- power.t.test(delta = 1, sd = pooled_sd, power = 0.80, sig.level = 0.05 / 9)$n
+ceiling(c(one_test = n_one, nine_tests = n_nine))
+```
+
+One test needs `r ceiling(n_one)` people per group, as Tutorial 4 found; nine need `r ceiling(n_nine)`, about `r scales::percent(ceiling(n_nine) / ceiling(n_one) - 1)` more. Holm and BH are less strict than Bonferroni, so this is a cautious estimate. For three or more groups, `power.anova.test()` does the same job as `power.t.test()`. The article [Power calculations: why you need one, and how to do it](../../writing/power-calculations/index.qmd) covers choosing the effect size, the `pwr` package, and simulating power when no formula fits, including a whole cytokine panel corrected with BH.
+
+## 9. Report a result
+
+A post hoc result reports the overall test first, then the pairs that differ, the correction used, and an effect size:
+
+> Absolute macrophage counts differed between diagnosis groups (one-way ANOVA, F(`r summary(macrophage_anova)[[1]][["Df"]][1]`, `r summary(macrophage_anova)[[1]][["Df"]][2]`) = `r sprintf("%.1f", summary(macrophage_anova)[[1]][["F value"]][1])`, p < 0.001, η² = `r sprintf("%.2f", ss[1] / sum(ss))`). Tukey's test showed lower counts in active TB than in every other group (all adjusted p < 0.001); LTBI and controls did not differ (mean difference `r format(round(tk("LTBI-Control", "diff"), -2), big.mark = ",")`, 95% CI `r format(round(tk("LTBI-Control", "lwr"), -2), big.mark = ",")` to `r format(round(tk("LTBI-Control", "upr"), -2), big.mark = ",")`, adjusted p = `r round(tk("LTBI-Control", "p adj"), 2)`).
+
+```{r}
+#| label: report-numbers
+#| include: false
+stopifnot(summary(macrophage_anova)[[1]][["Pr(>F)"]][1] < 0.001,
+          all(tukey[grepl("Active TB", rownames(tukey)), "p adj"] < 0.001))
+```
+
+- Name the correction (Holm, BH, Tukey's test) and how many tests it covered.
+- Say which comparisons were planned in advance and which were exploratory.
+- Give adjusted p-values, or say clearly when p-values are unadjusted.
+
+## Quick reference
+
+| Situation | Follow-up or correction | R function |
+|---|---|---|
+| Several tests answering one question | Holm (family-wise) or BH (false discovery rate) | `p.adjust(p, method = "holm")`, `"BH"` |
+| Significant ANOVA: which groups differ? | Tukey's test | `TukeyHSD(aov(y ~ group))` |
+| Significant Kruskal-Wallis: which groups differ? | Dunn's test | `rstatix::dunn_test(data, y ~ group)` |
+| Significant chi-square, bigger than 2 × 2 | Standardised residuals; pairwise proportions | `chisq.test(t)$stdres`, `pairwise.prop.test(x, n)` |
+| How big is a Wilcoxon difference? | Rank-biserial correlation | `1 - 2 * W / (n1 * n2)` |
+| How big is an ANOVA effect? | η² | between SS ÷ total SS |
+| How big is a Kruskal-Wallis effect? | η²~H~ | `(H - k + 1) / (n - k)`, `rstatix::kruskal_effsize()` |
+| How big is a paired change? | Cohen's *d*~z~ | mean change ÷ SD of the changes |
+| How strong is a chi-square association? | Cramér's *V* | `sqrt(X2 / (n * (min(dim(t)) - 1)))` |
+| Sample size with several tests | Power at the corrected α | `power.t.test(..., sig.level = 0.05 / k)` |
+
+: Quick reference: follow-up tests, corrections and effect sizes {#tbl-quick-reference}
+
+## Common pitfalls
+
+| Problem | Symptom | Fix |
+|---|---|---|
+| Testing many things, reporting the significant ones | Findings that don't replicate | Plan the tests in advance; correct for every test in the family |
+| Correcting only the significant p-values | The correction looks small | Correct across all the tests that were run |
+| Post hoc tests after a non-significant overall test | Hunting for a pair that differs | Stop at the overall test, or report the pairs as exploratory |
+| Separate t-tests or Wilcoxon tests on every pair | Too many false positives | Use Tukey's or Dunn's test |
+| Switching post hoc test until one gives p < 0.05 | Inflated false-positive rate | Choose the follow-up test before running it [@childs2021, section 25.6] |
+| Reporting p-values without effect sizes | Readers can't judge importance | Add an effect size from @tbl-effect-sizes, in original units where possible |
+| Comparing *d*~z~ with Cohen's *d* | A paired effect looks huge | Say which one you report, and why |
+
+: Common pitfalls with multiple testing and post hoc tests {#tbl-pitfalls}
+
+## References
+
+::: {#refs}
+:::
+
+## Next
+
+Tutorial 6 (coming soon) moves from comparing groups to modelling: linear and logistic regression, for questions with more than one explanatory variable.
+
+← Back to [Tutorial 4: Statistical tests](../04-statistical-tests-in-r/statistical-tests-in-r.qmd)

@@ -34,8 +34,14 @@ website:
         text: Home
       - href: projects.qmd
         text: Projects
-      - href: tutorials.qmd
-        text: Tutorials
+      - text: Tutorials
+        menu:
+          - href: tutorials.qmd
+            text: All tutorials
+          - href: tutorials/data-science/index.qmd
+            text: Data science
+          - href: tutorials/command-line/index.qmd
+            text: Bioinformatics on the command line
       - href: publications.qmd
         text: Publications & Writing
       - href: resources.qmd

@@ -300,10 +300,25 @@ ul.task-list li input[type="checkbox"] {
     <a class="nav-link" href="./projects.html"> 
 <span class="menu-text">Projects</span></a>
   </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./tutorials.html"> 
-<span class="menu-text">Tutorials</span></a>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-tutorials" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Tutorials</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-tutorials">    
+        <li>
+    <a class="dropdown-item" href="./tutorials.html">
+ <span class="dropdown-text">All tutorials</span></a>
   </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/data-science/index.html">
+ <span class="dropdown-text">Data science</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/command-line/index.html">
+ <span class="dropdown-text">Bioinformatics on the command line</span></a>
+  </li>  
+    </ul>
+  </li>
   <li class="nav-item">
     <a class="nav-link" href="./publications.html"> 
 <span class="menu-text">Publications &amp; Writing</span></a>
@@ -461,7 +476,7 @@ R for Data Science, ggplot2, OpenIntro statistics, machine learning, SHAP and mo
 <h3 class="pub-title anchored" data-anchor-id="an-introduction-to-statistical-learning-with-applications-in-python"><a href="https://www.statlearning.com/">An Introduction to Statistical Learning, with Applications in Python</a></h3>
 <p><span class="pub-meta">Gareth James, Daniela Witten, Trevor Hastie, Robert Tibshirani and Jonathan Taylor</span></p>
 <p>The standard introduction to machine learning: regression, classification, resampling, trees and boosting, with Python labs. The PDF is free on the book’s site.</p>
-<p>Goes with: the machine learning tutorial planned for the <a href="./tutorials.html#data-science">Data science track</a></p>
+<p>Goes with: the machine learning tutorial planned for the <a href="./tutorials/data-science/index.html">Data science track</a></p>
 </section>
 </div>
 <div class="g-col-12 g-col-md-6 pub-card">
@@ -470,7 +485,7 @@ R for Data Science, ggplot2, OpenIntro statistics, machine learning, SHAP and mo
 <h3 class="pub-title anchored" data-anchor-id="interpretable-machine-learning"><a href="https://christophm.github.io/interpretable-ml-book/">Interpretable Machine Learning</a></h3>
 <p><span class="pub-meta">Christoph Molnar</span></p>
 <p>How to explain what a model has learnt, including clear chapters on Shapley values and SHAP, permutation importance and partial dependence.</p>
-<p>Goes with: the machine learning tutorial planned for the <a href="./tutorials.html#data-science">Data science track</a></p>
+<p>Goes with: the machine learning tutorial planned for the <a href="./tutorials/data-science/index.html">Data science track</a></p>
 </section>
 </div>
 <div class="g-col-12 g-col-md-6 pub-card">
@@ -740,7 +755,7 @@ Bioconductor, Nextflow, nf-core, Bioconda, GATK and Galaxy training
 <summary>
 EDirect, ENA, SAMtools, IGV, FastQC, MultiQC, fastp, BWA, Bowtie2, minimap2 and the other tools from the command-line tutorials
 </summary>
-<p>Each tool’s own documentation, with the part of <a href="./tutorials.html#bioinformatics-on-the-command-line">Bioinformatics on the command line</a> that uses it.</p>
+<p>Each tool’s own documentation, with the part of <a href="./tutorials/command-line/index.html">Bioinformatics on the command line</a> that uses it.</p>
 <div class="grid resource-grid">
 <section id="edirect-entrez-direct" class="level3 resource-title g-col-12 g-col-sm-6 g-col-lg-4 resource-card">
 <h3 class="resource-title anchored" data-anchor-id="edirect-entrez-direct"><a href="https://www.ncbi.nlm.nih.gov/books/NBK179288/">EDirect (Entrez Direct)</a></h3>

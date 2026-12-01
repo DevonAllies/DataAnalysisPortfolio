@@ -1,0 +1,348 @@
+---
+title: "Power calculations: why you need one, and how to do it"
+subtitle: "Choosing a sample size before a study starts, with the pwr package and simulation, worked through on simulated cytokine data"
+author: "Devon Allies"
+date: 2026-12-01
+description: "Why a power calculation matters (missed effects, exaggerated effects, wasted resources), the four quantities behind it, how to choose the effect size, how to run one in R with the pwr package (pwr.t.test, pwr.2p.test, pwr.anova.test and pwr.r.test, checked against base R), what each line of the output means, how to simulate power when the formulas don't fit (many cytokines with multiple-testing correction), and how to report it."
+categories: [Statistics, R, Study design]
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+engine: knitr
+toc: true
+toc-depth: 2
+toc-location: left
+code-fold: true
+code-summary: "Show the code"
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| code-summary: "Show the code: packages and data"
+library(readxl)
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(kableExtra)
+library(pwr)        # power calculations (section 4)
+
+# Simulated plasma cytokines and participant metadata from the tutorial data
+cytokines <- read_excel("../../tutorials/data/bal_plasma_cytokines.xlsx", sheet = "Plasma")
+metadata  <- read_csv("../../tutorials/data/bal_metadata_clean.csv", show_col_types = FALSE)
+cytokines$pt_id <- toupper(cytokines$Pt_ID)
+
+as_number <- function(x) suppressWarnings(as.numeric(x))
+baseline <- cytokines |>
+  filter(Visit == "Baseline") |>
+  inner_join(metadata, by = "pt_id") |>
+  mutate(ip10 = as_number(`IP-10`))
+
+show_table <- function(df, ...) {
+  kbl(df, ...) |>
+    kable_styling(bootstrap_options = c("striped", "hover", "condensed"),
+                  full_width = FALSE, position = "left")
+}
+```
+
+A power calculation answers one question before a study starts: **how many participants or samples do we need to have a good chance of detecting the effect we care about, if it's really there?** It's a few lines of R, but the decisions that go into it are where studies are made or broken. Ethics committees and funders ask for one, and trial reports are expected to explain how their sample size was determined [@schulz2010].
+
+This article explains why the calculation matters, what goes into it, how to run it in R for the common designs, and how to simulate it when no formula fits. The examples use the simulated plasma cytokine data from [Choosing the right statistics for cytokine data](../choosing-statistics-for-cytokine-data/index.qmd).
+
+::: {.callout-important appearance="simple"}
+## Simulated data
+
+Every value here is **simulated**: no row describes a real person, and the effects in the data were built into it. The variation in the data is used only to show how a power calculation works.
+:::
+
+## 1. Why power matters
+
+**Power** is the probability that a study detects an effect of a given size, if that effect is real. A study with 80% power for a twofold difference would find a significant result in 80 of 100 repeats of the study, and miss it in 20.
+
+Too little power causes three problems [@button2013]:
+
+1. **Real effects are missed.** A non-significant result from a small study says little: the effect may be absent, or the study too small to see it.
+2. **Significant results are less trustworthy,** and **they exaggerate.** In a small study, only the estimates that happen to come out large reach significance, so the effects that get reported are inflated [@gelman2014].
+3. **Resources are wasted,** along with participants' time and samples, on a study that couldn't answer its question.
+
+The second problem is the least known, and a simulation shows it clearly. Here a true 1.5-fold difference in a cytokine is studied many times, with 10, 20, 61 or 150 people per group, and we look only at the repeats that reached p < 0.05:
+
+```{r}
+#| label: fig-exaggeration
+#| fig-cap: "Estimated fold differences from simulated studies of a true 1.5-fold difference (dashed line), keeping only the studies that reached p < 0.05. Small studies that 'succeed' report much larger effects than the real one."
+#| fig-height: 4.6
+#| code-summary: "Show the code: simulating many small and large studies"
+set.seed(2026)
+sd_log <- sd(log(baseline$ip10[baseline$tb_diagnosis == "Control"]))
+
+simulate_studies <- function(n, reps = 4000, fold = 1.5) {
+  est <- replicate(reps, {
+    a <- rnorm(n, log(fold), sd_log)
+    b <- rnorm(n, 0, sd_log)
+    c(fold = exp(mean(a) - mean(b)), p = t.test(a, b)$p.value)
+  })
+  data.frame(n = n, fold = est["fold", ], significant = est["p", ] < 0.05)
+}
+studies <- bind_rows(lapply(c(10, 20, 61, 150), simulate_studies))
+
+exaggeration <- studies |>
+  group_by(n) |>
+  summarise(power = mean(significant),
+            mean_fold_if_significant = mean(fold[significant]))
+
+studies |>
+  filter(significant) |>
+  mutate(n = factor(paste(n, "per group"), levels = paste(c(10, 20, 61, 150), "per group"))) |>
+  ggplot(aes(fold)) +
+  geom_histogram(bins = 40, fill = "#0F4C5C") +
+  geom_vline(xintercept = 1.5, linetype = "dashed") +
+  facet_wrap(~ n, nrow = 2, scales = "free_y") +
+  scale_x_log10(breaks = c(1, 1.5, 2, 3), labels = c("1", "1.5", "2", "3")) +
+  labs(x = "Estimated fold difference (log scale), significant studies only", y = "Studies") +
+  theme_minimal(base_size = 11)
+```
+
+```{r}
+#| label: tbl-exaggeration
+#| tbl-cap: "Power, and the average effect reported by the studies that reached significance, for a true 1.5-fold difference"
+exaggeration |>
+  transmute(`Per group` = n,
+            Power = scales::percent(power, accuracy = 1),
+            `Average fold difference reported` = sprintf("%.2f", mean_fold_if_significant)) |>
+  show_table()
+```
+
+With 10 per group, the study has about `r scales::percent(exaggeration$power[1], accuracy = 1)` power, and the studies that do find the effect report it as about **`r sprintf("%.1f", exaggeration$mean_fold_if_significant[1])`-fold**, not 1.5. A few significant studies even point the **wrong way** (the small bars far to the left at 10 and 20 per group: `r sum(studies$significant & studies$fold < 1 & studies$n <= 20)` of the `r sum(studies$significant & studies$n <= 20)` significant studies), a "Type S" (sign) error [@gelman2014]. With enough power the reported effect is close to the truth. This is how a small first study produces an impressive result that later, larger studies can't reproduce.
+
+## 2. The four quantities
+
+A power calculation links four numbers. Fix any three, and the fourth follows:
+
+| Quantity | What it is | Usual choice |
+|---|---|---|
+| **Sample size** (n) | Participants or samples per group | What you usually solve for |
+| **Effect size** | The difference you want to be able to detect | The hard part: see section 3 |
+| **Significance level** (α) | The false-positive rate you accept | 0.05, or smaller after correcting for many tests |
+| **Power** (1 − β) | The chance of detecting the effect if it's real | 80%, a convention proposed by @cohen1988; 90% for important studies |
+
+: The four quantities in a power calculation {#tbl-quantities}
+
+The effect size has to come with a measure of **variability**: a difference of 10 units is easy to detect if values vary by 2, and hard if they vary by 50. For two groups, power depends on the difference divided by the standard deviation.
+
+## 3. Choosing the effect size
+
+This is the decision that matters most, and the one most often made badly. There are three honest sources [@lakens2022]:
+
+- **The smallest effect that would matter.** Ask what difference would change a decision or be worth following up: for a biomarker, perhaps a 1.5-fold difference; for a treatment, the smallest clinically meaningful improvement. This is the strongest justification, because it doesn't depend on guessing the true effect.
+- **Previous studies.** Useful, but published effects from small studies tend to be inflated, for the reason shown in section 1, so a design based on them may be too small.
+- **Pilot data.** Good for estimating the **variability**, less reliable for the effect itself, because a pilot's estimate of the difference is imprecise.
+
+Avoid choosing a "medium effect" because a table says so. A standardised effect size tells you nothing about whether the difference matters biologically.
+
+For skewed measurements such as cytokines, work on the **log scale**, where differences are ratios (fold changes) and the data are closer to normal (see [the cytokine article](../choosing-statistics-for-cytokine-data/index.qmd#expect-skewed-concentrations-and-log-them)). The variability then comes from the standard deviation of the logged values, here taken from the control group at baseline:
+
+```{r}
+#| label: variability
+#| code-summary: "Show the code: estimating variability from the data"
+controls <- baseline |> filter(tb_diagnosis == "Control")
+sd_log <- sd(log(controls$ip10))
+```
+
+The standard deviation of log IP-10 in the `r nrow(controls)` controls is **`r sprintf("%.2f", sd_log)`**. That's the number the calculations below use.
+
+## 4. Power calculations in R with `pwr`
+
+The `pwr` package [@champely2020] implements Cohen's power calculations [@cohen1988] for the common designs, one function per design. Install it once with `install.packages("pwr")`. Every function works the same way: give all the quantities except one, and it returns the missing one. Leave out `n` to get a sample size, or leave out `power` to get the power for a given `n`.
+
+`pwr` works in **standardised effect sizes**: the difference divided by the variability, so they have no units. Each design has its own (Cohen's *d* for t-tests, *h* for proportions, *f* for ANOVA, *r* for correlation). Always work out the standardised value **from a difference in real units** that matters, as below. `pwr` also has a `cohen.ES()` function that returns Cohen's conventional "small", "medium" and "large" values; using one of those instead of thinking about your study is the most common way power calculations go wrong (see section 3).
+
+```{r}
+#| label: pwr-setup
+#| code-fold: false
+library(pwr)
+```
+
+### Two groups: `pwr.t.test()`
+
+How many people per group are needed to detect a twofold difference in IP-10 between two groups, with 80% power at α = 0.05? On the log scale, twofold is a difference of log(2). Dividing by the standard deviation gives Cohen's *d*:
+
+```{r}
+#| label: t-twofold
+#| code-fold: false
+d <- log(2) / sd_log
+d
+pwr.t.test(d = d, power = 0.80, sig.level = 0.05, type = "two.sample")
+```
+
+#### Reading the output
+
+Every `pwr` function prints the same kind of summary. The first line names the calculation, and the lines below it list all the quantities: the ones you gave, plus the one it worked out. The names match the arguments of the function, so the same table explains what to type and what comes back:
+
+| Line | What it means |
+|---|---|
+| `n` | The sample size: the number it solved for here. It's a fraction because the formula doesn't round; always round it **up**. What it counts depends on the design: per group for two or more groups, pairs for a paired design, the total for a correlation. The `NOTE` line says which |
+| `d` | The effect size, Cohen's *d*: the difference you want to detect divided by the standard deviation. Other functions show their own effect size here instead: `h` for two proportions, `f` for ANOVA, `r` for a correlation |
+| `sig.level` | The significance level (α): the chance of a false positive you accept. 0.05 unless you set it |
+| `power` | The chance of detecting the effect if it's real (1 − β). Here you set it to 0.80 |
+| `alternative` | Whether the test is two-sided (`two.sided`, a difference in either direction counts) or one-sided (`greater` or `less`). Keep two-sided unless a difference in the other direction would genuinely mean the same as no difference, and decide before the study, not after |
+| `type` | For `pwr.t.test()` only: `"two.sample"` for two separate groups, `"paired"` for the same people measured twice, `"one.sample"` for one group against a fixed value. It appears in the first line of the output rather than as a line of its own |
+| `NOTE` | What `n` counts, as above |
+
+: What each line of the `pwr` output means {#tbl-pwr-output}
+
+`n` is per group, and is always rounded **up**: `r ceiling(pwr.t.test(d = log(2) / sd_log, power = 0.80)$n)` per group. (Base R's `power.t.test(delta = log(2), sd = sd_log, power = 0.80)` gives the same answer, working directly in real units.) Smaller effects need many more:
+
+```{r}
+#| label: tbl-t-folds
+#| tbl-cap: "Participants needed per group to detect each fold difference in IP-10 with 80% power (two-sample t-test on log values, α = 0.05)"
+#| code-summary: "Show the code: sample size for a range of effects"
+folds <- c(1.25, 1.5, 2, 3)
+tibble(`Fold difference` = folds,
+       `Cohen's d` = sprintf("%.2f", log(folds) / sd_log),
+       `Per group` = sapply(folds, \(f) ceiling(pwr.t.test(d = log(f) / sd_log, power = 0.80)$n))) |>
+  show_table()
+```
+
+The required `n` grows with the square of the variability divided by the effect, so an effect half as large (on the log scale) needs about four times as many people: compare 1.5-fold (log 0.41) with 1.25-fold (log 0.22). Plotting power against sample size shows the same thing, and is a useful figure for a protocol:
+
+```{r}
+#| label: fig-power-curve
+#| fig-cap: "Power to detect each fold difference in IP-10, by sample size per group (two-sample t-test on log values, α = 0.05). The dashed line is 80% power."
+#| fig-height: 3.6
+#| code-summary: "Show the code: power curves"
+curve_data <- expand.grid(n = 5:150, fold = c(1.25, 1.5, 2, 3)) |>
+  mutate(power = mapply(\(n, f) pwr.t.test(n = n, d = log(f) / sd_log)$power, n, fold),
+         fold = paste0(fold, "-fold"))
+ggplot(curve_data, aes(n, power, colour = fold)) +
+  geom_line(linewidth = 1) +
+  geom_hline(yintercept = 0.8, linetype = "dashed") +
+  scale_y_continuous(labels = scales::percent) +
+  labs(x = "Participants per group", y = "Power", colour = NULL) +
+  theme_minimal(base_size = 11)
+```
+
+### Before and after in the same people: `type = "paired"`
+
+When each person is measured twice, as with a cytokine at baseline and month 6, the comparison is within each person, and the variability that matters is that of the **change**, not of the values themselves. So *d* is the expected change divided by the standard deviation of the changes:
+
+```{r}
+#| label: paired
+#| code-summary: "Show the code: variability of the change in the same people"
+month6 <- cytokines |> filter(Visit == "Month6") |> transmute(pt_id, ip10_m6 = as_number(`IP-10`))
+pairs  <- controls |> select(pt_id, ip10) |> inner_join(month6, by = "pt_id")
+sd_change <- sd(log(pairs$ip10_m6) - log(pairs$ip10))
+n_paired  <- ceiling(pwr.t.test(d = log(1.5) / sd_change, power = 0.80, type = "paired")$n)
+n_groups  <- ceiling(pwr.t.test(d = log(1.5) / sd_log, power = 0.80)$n)
+```
+
+```{r}
+#| label: paired-call
+#| code-fold: false
+pwr.t.test(d = log(1.5) / sd_change, power = 0.80, type = "paired")
+```
+
+Here `n` is the number of **pairs**: `r n_paired` people measured twice, against `r n_groups` per group (`r 2 * n_groups` people) to detect the same 1.5-fold difference between two separate groups. Comparing each person with themselves removes the differences between people. A two-group comparison is, in effect, the difference between two separate people, whose spread is about `r sprintf("%.2f", sd_log)` × √2 ≈ `r sprintf("%.2f", sd_log * sqrt(2))`; in this simulated data, the change within one person has an SD of only `r sprintf("%.2f", sd_change)`, because a person's baseline and month-6 values go up and down together. That's why the paired design needs far fewer people.
+
+### Two proportions: `pwr.2p.test()`
+
+For a yes/no outcome, such as a positive test result, the effect size is Cohen's *h*, which `ES.h()` calculates from the two proportions. To detect a rise from 30% to 50%:
+
+```{r}
+#| label: prop
+#| code-fold: false
+h <- ES.h(0.50, 0.30)
+pwr.2p.test(h = h, power = 0.80)
+```
+
+The effect size line is now `h`, and the note "same sample sizes" means `n` is per group, with both groups the same size. `r ceiling(pwr.2p.test(h = ES.h(0.50, 0.30), power = 0.80)$n)` per group. Base R's `power.prop.test(p1 = 0.30, p2 = 0.50, power = 0.80)` also gives `r ceiling(power.prop.test(p1 = 0.30, p2 = 0.50, power = 0.80)$n)`: the two use slightly different approximations (`r sprintf("%.1f", pwr.2p.test(h = ES.h(0.50, 0.30), power = 0.80)$n)` and `r sprintf("%.1f", power.prop.test(p1 = 0.30, p2 = 0.50, power = 0.80)$n)` before rounding up), and either is fine for planning. `pwr.2p2n.test()` handles groups of different sizes.
+
+### Three or more groups: `pwr.anova.test()`
+
+For one-way ANOVA the effect size is Cohen's *f*: the spread of the expected group means divided by the variability within groups. For example, four TB-status groups whose expected log IP-10 means differ by up to log(1.5):
+
+```{r}
+#| label: anova
+#| code-fold: false
+group_means <- log(c(1, 1.1, 1.3, 1.5))   # expected fold levels, relative to the first group
+f <- sqrt(mean((group_means - mean(group_means))^2)) / sd_log
+pwr.anova.test(k = 4, f = f, power = 0.80)
+```
+
+Two lines are new. `k` is the number of groups (4 here), and `f` is the effect size worked out above. `n` is again per group, so this design needs `r ceiling(pwr.anova.test(k = 4, f = f, power = 0.80)$n)` in each of the 4 groups, `r 4 * ceiling(pwr.anova.test(k = 4, f = f, power = 0.80)$n)` people in all.
+
+### Correlation: `pwr.r.test()`
+
+Base R has no function for correlation, which is where `pwr` earns its place. Here the effect size is the correlation itself. To detect a correlation of at least 0.3 between two measurements:
+
+```{r}
+#| label: correlation
+#| code-fold: false
+pwr.r.test(r = 0.3, power = 0.80)
+```
+
+The effect size line is `r`, the correlation, and here `n` is the **total** number of participants, as there are no groups: `r ceiling(pwr.r.test(r = 0.3, power = 0.80)$n)`. This output has no `NOTE` line. The other functions follow the same pattern: `pwr.chisq.test()` for chi-square tests (effect size *w*, from `ES.w1()` or `ES.w2()`), `pwr.t2n.test()` for two groups of different sizes, and `pwr.f2.test()` for regression. Dedicated software such as G\*Power does the same with a graphical interface.
+
+## 5. When no formula fits: simulate
+
+Formulas assume a simple design: one test, normally distributed values, a fixed effect. Real studies often aren't like that: many outcomes tested at once, skewed data analysed with a rank-based test, repeated measures, or missing values. Then the most reliable approach is to **simulate**: generate data as you expect it to look, analyse it exactly as you plan to, repeat many times, and count how often the analysis finds the effect. The proportion of successes is the power.
+
+A cytokine panel is a good example. The plan is to test all 27 cytokines between two groups and correct with the Benjamini–Hochberg procedure [@benjamini1995]. Suppose 5 of the 27 truly differ by 1.5-fold. What is the chance of detecting each of those 5, for a given number of participants?
+
+```{r}
+#| label: panel-sim
+#| code-summary: "Show the code: simulating a 27-cytokine study"
+set.seed(27)
+panel_power <- function(n, reps = 400, n_cytokines = 27, n_true = 5, fold = 1.5) {
+  effects <- c(rep(log(fold), n_true), rep(0, n_cytokines - n_true))
+  found <- replicate(reps, {
+    p <- vapply(effects, \(d) t.test(rnorm(n, d, sd_log), rnorm(n, 0, sd_log))$p.value, numeric(1))
+    c(single = mean(p[1:n_true] < 0.05),
+      bh     = mean(p.adjust(p, "BH")[1:n_true] < 0.05))
+  })
+  c(n = n, rowMeans(found))
+}
+panel <- as.data.frame(t(sapply(c(20, 40, 60, 80, 100, 140), panel_power)))
+```
+
+```{r}
+#| label: tbl-panel
+#| tbl-cap: "Power to detect each of 5 true 1.5-fold differences among 27 cytokines, by participants per group (400 simulated studies each)"
+panel |>
+  transmute(`Per group` = n,
+            `One test on its own` = scales::percent(single, accuracy = 1),
+            `27 tests, BH-corrected` = scales::percent(bh, accuracy = 1)) |>
+  show_table()
+```
+
+A single test reaches 80% power at about 60 per group, as `pwr.t.test()` predicted. Testing all 27 with correction needs about **100 per group** for the same power: the price of looking at everything. Running the calculation for one cytokine and then testing 27 would leave the study underpowered for every one of them.
+
+The same approach adapts to almost any plan: swap `t.test()` for `wilcox.test()` and generate skewed values; add a dropout rate by removing a share of each simulated sample; or simulate correlated cytokines (real ones move together, which this simple version ignores). The rule is to simulate the analysis you will **actually** run.
+
+## 6. Reporting it
+
+A power calculation belongs in the protocol and the methods, with every input stated, so a reader can check it:
+
+> We estimated the standard deviation of log-transformed IP-10 from the control group of a pilot cohort (SD = `r sprintf("%.2f", sd_log)`). To detect a 1.5-fold difference between groups with 80% power at a two-sided α of 0.05, a two-sample t-test on log values requires `r n_groups` participants per group (`pwr.t.test` in the R package pwr). Allowing for 15% loss to follow-up, we will recruit `r ceiling(n_groups / 0.85)` per group.
+
+Note the last step: **increase the number for expected dropout** or unusable samples, by dividing by the proportion you expect to keep.
+
+## Common mistakes
+
+| Mistake | Why it's a problem | Instead |
+|---|---|---|
+| Choosing a "medium effect" by default | It isn't tied to what matters in your study | Use the smallest effect that would matter, in real units |
+| Taking the effect size from one small published study | Published effects from small studies tend to be inflated | Use the smallest effect of interest, or a cautious estimate |
+| Calculating for one outcome, then testing many | Correction for multiple tests lowers the power for each | Simulate the full analysis plan |
+| Forgetting dropout and failed samples | The analysed sample ends up smaller than planned | Divide by the expected proportion kept |
+| Calculating "observed power" after a non-significant result | It's determined by the p-value and adds nothing to it [@hoenig2001] | Report the effect estimate with its confidence interval |
+| Ignoring pairing or clustering | The wrong variability gives the wrong `n` | Use `type = "paired"`, or simulate the real design |
+
+: Common power-calculation mistakes {#tbl-mistakes}
+
+A power calculation won't make a study succeed, but skipping it is the surest way to run one that can't answer its own question.
+
+## References
+
+::: {#refs}
+:::

@@ -96,7 +96,7 @@ ul.task-list li input[type="checkbox"] {
 <meta name="twitter:card" content="summary_large_image">
 </head>
 
-<body class="floating nav-fixed hide-description quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+<body class="nav-fixed hide-description fullcontent quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
     const toggleBodyColorMode = (bsSheetEl) => {
       const mode = bsSheetEl.getAttribute("data-mode");
       const bodyEl = window.document.querySelector("body");
@@ -300,10 +300,25 @@ ul.task-list li input[type="checkbox"] {
     <a class="nav-link" href="./projects.html"> 
 <span class="menu-text">Projects</span></a>
   </li>  
-  <li class="nav-item">
-    <a class="nav-link active" href="./tutorials.html" aria-current="page"> 
-<span class="menu-text">Tutorials</span></a>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-tutorials" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Tutorials</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-tutorials">    
+        <li>
+    <a class="dropdown-item" href="./tutorials.html">
+ <span class="dropdown-text">All tutorials</span></a>
   </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/data-science/index.html">
+ <span class="dropdown-text">Data science</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/command-line/index.html">
+ <span class="dropdown-text">Bioinformatics on the command line</span></a>
+  </li>  
+    </ul>
+  </li>
   <li class="nav-item">
     <a class="nav-link" href="./publications.html"> 
 <span class="menu-text">Publications &amp; Writing</span></a>
@@ -332,20 +347,8 @@ ul.task-list li input[type="checkbox"] {
 <!-- content -->
 <div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
 <!-- sidebar -->
-  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto" aria-label="Section">
-    <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
-    <h2 id="toc-title">On this page</h2>
-   
-  <ul class="collapse">
-  <li><a href="#data-science" id="toc-data-science" class="nav-link active" data-scroll-target="#data-science">Data science</a></li>
-  <li><a href="#bioinformatics-on-the-command-line" id="toc-bioinformatics-on-the-command-line" class="nav-link" data-scroll-target="#bioinformatics-on-the-command-line">Bioinformatics on the command line</a></li>
-  </ul>
-</nav>
-</nav>
-<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
 <!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar zindex-bottom">
-    </div>
+    
 <!-- main -->
 <main class="content" id="quarto-document-content" tabindex="-1">
 
@@ -378,146 +381,19 @@ ul.task-list li input[type="checkbox"] {
 <p>There are two tracks, and you can start either one. Each is a series: work through its parts in order, because each builds on the last.</p>
 <section id="data-science" class="level2">
 <h2 class="anchored" data-anchor-id="data-science">Data science</h2>
-<p><img src="tutorials/images/tutorial-series.jpg" class="series-banner img-fluid" alt="Illustration of CSV files flowing into an R cube and across to a Python cube"></p>
-<section id="about-this-track" class="level4 series-about">
-<h4 class="anchored" data-anchor-id="about-this-track"><i class="bi bi-info-circle"></i> About this track</h4>
-<p><strong>What you’ll learn:</strong> data analysis and modelling in R and Python: importing and cleaning study data in RStudio, working with the same data in pandas, statistical tests, and later machine learning.</p>
-<p><strong>The dataset:</strong> 500 fictional participants from a simulated bronchoalveolar lavage (BAL) study, with participant metadata and cell counts for each study visit. The raw files are deliberately messy, like real study data. No row describes a real person.</p>
-<p><a href="tutorials/data/bal_metadata.xlsx" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_metadata.xlsx</a> <a href="tutorials/data/bal_cell_counts.xlsx" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_cell_counts.xlsx</a> <a href="tutorials/data/bal_baseline.csv" class="btn btn-sm btn-outline-primary"><i class="bi bi-download"></i> bal_baseline.csv</a></p>
-<p><strong>You’ll need:</strong> R and RStudio for every tutorial, plus Python from Tutorial 2 onwards.</p>
-<p><strong>Quick guide:</strong> <a href="guides/choosing-a-statistical-test/choosing-a-statistical-test.pdf"><i class="bi bi-file-earmark-pdf"></i> Choosing the right statistical test</a>, a two-page PDF that goes with Tutorial 4.</p>
-</section>
-<details class="pub-group">
-<summary>
-Latest: Choosing and running statistical tests in R
-</summary>
-<div class="tutorial-cards">
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 1</span></p>
-<section id="importing-data-into-rstudio-with-r" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="importing-data-into-rstudio-with-r"><a href="./tutorials/01-import-data-in-r/import-data-in-r.html">Importing data into RStudio with R</a></h3>
-<p>CSV and Excel files, multiple sheets, and checking what you loaded</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Data import</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 2</span></p>
-<section id="using-one-dataset-in-both-r-and-python" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="using-one-dataset-in-both-r-and-python"><a href="./tutorials/02-r-and-python/r-and-python-dataframes.html">Using one dataset in both R and Python</a></h3>
-<p>Pass an R data frame to pandas and back with reticulate</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Python</span> <span class="article-tag">Interoperability</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 3</span></p>
-<section id="cleaning-data-in-r" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="cleaning-data-in-r"><a href="./tutorials/03-clean-data-in-r/clean-data-in-r.html">Cleaning data in R</a></h3>
-<p>Consistent categories, dates, impossible values and a record of every decision</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Data cleaning</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Tutorial 4</span></p>
-<section id="choosing-and-running-statistical-tests-in-r" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="choosing-and-running-statistical-tests-in-r"><a href="./tutorials/04-statistical-tests-in-r/statistical-tests-in-r.html">Choosing and running statistical tests in R</a></h3>
-<p>What each common test does, when to use it, and how to run it in RStudio</p>
-<p><span class="article-tag">R</span> <span class="article-tag">Statistics</span></p>
-</section>
-</div>
-</div>
-</details>
-<section id="coming-next" class="level3">
-<h3 class="anchored" data-anchor-id="coming-next">Coming next</h3>
-<div class="series-upcoming">
-<div class="upcoming-item">
-<p><span class="upcoming-number">5</span> <span class="upcoming-text"><strong>Which groups differ?</strong> Post hoc tests, multiple testing and effect sizes</span></p>
-</div>
-<div class="upcoming-item">
-<p><span class="upcoming-number">6</span> <span class="upcoming-text"><strong>Regression</strong>: linear and logistic models, for questions with more than one explanatory variable</span></p>
-</div>
-<div class="upcoming-item">
-<p><span class="upcoming-number">7</span> <span class="upcoming-text"><strong>Machine learning</strong>: building and evaluating a predictive model in Python</span></p>
-</div>
-</div>
-</section>
+<p><a href="./tutorials/data-science/index.html"><img src="tutorials/images/tutorial-series.jpg" class="series-banner img-fluid" alt="Illustration of CSV files flowing into an R cube and across to a Python cube"></a></p>
+<p>Data analysis and modelling in R and Python on a simulated TB study: importing and cleaning messy study data in RStudio, working with the same data in pandas, statistical tests, post hoc tests and effect sizes, and later regression and machine learning.</p>
+<p>5 tutorials so far. Latest: <a href="./tutorials/05-post-hoc-tests-in-r/post-hoc-tests-in-r.html">Which groups differ? Post hoc tests, multiple testing and effect sizes in R</a>.</p>
+<p><a href="./tutorials/data-science/index.html" class="btn btn-primary">Open the Data science track <i class="bi bi-arrow-right"></i></a></p>
 </section>
 <section id="bioinformatics-on-the-command-line" class="level2">
 <h2 class="anchored" data-anchor-id="bioinformatics-on-the-command-line">Bioinformatics on the command line</h2>
-<p><img src="tutorials/images/command-line-series.jpg" class="series-banner img-fluid" alt="Illustration of a DNA double helix turning into a network of connected points, with circular genome plots in the background"></p>
-<section id="about-this-track-1" class="level4 series-about">
-<h4 class="anchored" data-anchor-id="about-this-track-1"><i class="bi bi-info-circle"></i> About this track</h4>
-<p><strong>What you’ll learn:</strong> working in a Linux terminal, finding and downloading public sequencing data, the file formats of genomics, read quality control and alignment, step by step.</p>
-<p><strong>The data:</strong> real, public whole-genome sequencing of <em>Mycobacterium tuberculosis</em> from a study in the Western Cape (European Nucleotide Archive project <a href="https://www.ebi.ac.uk/ena/browser/view/PRJEB43283">PRJEB43283</a>), and the H37Rv reference genome. Part 2 shows how to find and download it.</p>
-<p><strong>You’ll need:</strong> a terminal (Ubuntu or another Linux, macOS, or Windows with WSL) and micromamba to install the tools. Part 1 covers both.</p>
-</section>
-<details class="pub-group">
-<summary>
-Latest: Choosing an aligner: BWA-MEM, Bowtie2, minimap2 and HISAT2
-</summary>
-<div class="tutorial-cards">
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Part 1</span></p>
-<section id="the-command-line-for-biologists" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="the-command-line-for-biologists"><a href="./tutorials/command-line/command-line-for-biologists/index.html">The command line for biologists</a></h3>
-<p>Moving around, managing files, installing software and looking at data, with the commands I use every day on Ubuntu</p>
-<p><span class="article-tag">Command line</span> <span class="article-tag">Linux</span> <span class="article-tag">Bioinformatics</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Part 2</span></p>
-<section id="finding-and-downloading-public-sequencing-data" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="finding-and-downloading-public-sequencing-data"><a href="./tutorials/command-line/finding-and-downloading-public-data/index.html">Finding and downloading public sequencing data</a></h3>
-<p>From a paper to verified FASTQ files on your disk, with Entrez Direct, the European Nucleotide Archive and md5sum</p>
-<p><span class="article-tag">Command line</span> <span class="article-tag">Bioinformatics</span> <span class="article-tag">Tuberculosis</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Part 3</span></p>
-<section id="bioinformatics-file-formats-fasta-fastq-sam-bam-and-their-indexes" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="bioinformatics-file-formats-fasta-fastq-sam-bam-and-their-indexes"><a href="./tutorials/command-line/bioinformatics-file-formats/index.html">Bioinformatics file formats: FASTA, FASTQ, SAM, BAM and their indexes</a></h3>
-<p>What’s inside the files you’ll meet first, how to look at them from the terminal, and what the .gz, .fai, .bai, .crai and .tbi files beside them are for</p>
-<p><span class="article-tag">Command line</span> <span class="article-tag">Bioinformatics</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Part 4</span></p>
-<section id="checking-and-cleaning-sequencing-reads-fastqc-multiqc-and-fastp" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="checking-and-cleaning-sequencing-reads-fastqc-multiqc-and-fastp"><a href="./tutorials/command-line/read-quality-control/index.html">Checking and cleaning sequencing reads: FastQC, MultiQC and fastp</a></h3>
-<p>Find problems in raw reads before they reach an analysis, and trim them away, on real tuberculosis data with a real problem</p>
-<p><span class="article-tag">Command line</span> <span class="article-tag">Bioinformatics</span> <span class="article-tag">Tuberculosis</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Part 5</span></p>
-<section id="aligning-every-fastq-file-in-a-folder-with-a-loop" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="aligning-every-fastq-file-in-a-folder-with-a-loop"><a href="./tutorials/command-line/aligning-fastq-files-with-a-loop/index.html">Aligning every FASTQ file in a folder with a loop</a></h3>
-<p>From one bwa command to a safe, rerunnable script, on real Mycobacterium tuberculosis sequencing data</p>
-<p><span class="article-tag">Command line</span> <span class="article-tag">Bioinformatics</span> <span class="article-tag">Tuberculosis</span></p>
-</section>
-</div>
-<div class="pub-card tutorial-card">
-<p><span class="pub-year">Part 6</span></p>
-<section id="choosing-an-aligner-bwa-mem-bowtie2-minimap2-and-hisat2" class="level3 pub-title">
-<h3 class="pub-title anchored" data-anchor-id="choosing-an-aligner-bwa-mem-bowtie2-minimap2-and-hisat2"><a href="./tutorials/command-line/choosing-an-aligner/index.html">Choosing an aligner: BWA-MEM, Bowtie2, minimap2 and HISAT2</a></h3>
-<p>What each aligner is for, and what changes when you swap one for another, tested on the same Mycobacterium tuberculosis reads</p>
-<p><span class="article-tag">Command line</span> <span class="article-tag">Bioinformatics</span> <span class="article-tag">Tuberculosis</span></p>
-</section>
-</div>
-</div>
-</details>
-<section id="coming-next-1" class="level3">
-<h3 class="anchored" data-anchor-id="coming-next-1">Coming next</h3>
-<div class="series-upcoming">
-<div class="upcoming-item">
-<p><span class="upcoming-number">7</span> <span class="upcoming-text"><strong>Variant calling</strong>: finding where each genome differs from the reference</span></p>
-</div>
-<div class="upcoming-item">
-<p><span class="upcoming-number">8</span> <span class="upcoming-text"><strong>Annotating variants</strong>: what each change does, using tools run in Docker</span></p>
-</div>
-</div>
+<p><a href="./tutorials/command-line/index.html"><img src="tutorials/images/command-line-series.jpg" class="series-banner img-fluid" alt="Illustration of a DNA double helix turning into a network of connected points, with circular genome plots in the background"></a></p>
+<p>Working in a Linux terminal with real, public whole-genome sequencing of <em>Mycobacterium tuberculosis</em>: finding and downloading data, the file formats of genomics, read quality control and alignment, step by step.</p>
+<p>6 parts so far. Latest: <a href="./tutorials/command-line/choosing-an-aligner/index.html">Choosing an aligner: BWA-MEM, Bowtie2, minimap2 and HISAT2</a>.</p>
+<p><a href="./tutorials/command-line/index.html" class="btn btn-primary">Open the command-line track <i class="bi bi-arrow-right"></i></a></p>
 
 
-</section>
 </section>
 
 </main> <!-- /main -->
@@ -1046,7 +922,6 @@ Latest: Choosing an aligner: BWA-MEM, Bowtie2, minimap2 and HISAT2
   window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
   </script>
 </div> <!-- /content -->
-<script src="assets/js/toc-groups.js"></script>
 
 
 

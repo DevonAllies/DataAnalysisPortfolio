@@ -300,9 +300,24 @@ ul.task-list li input[type="checkbox"] {
     <a class="nav-link" href="./projects.html"> 
 <span class="menu-text">Projects</span></a>
   </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./tutorials.html"> 
-<span class="menu-text">Tutorials</span></a>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-tutorials" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Tutorials</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-tutorials">    
+        <li>
+    <a class="dropdown-item" href="./tutorials.html">
+ <span class="dropdown-text">All tutorials</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/data-science/index.html">
+ <span class="dropdown-text">Data science</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/command-line/index.html">
+ <span class="dropdown-text">Bioinformatics on the command line</span></a>
+  </li>  
+    </ul>
   </li>  
   <li class="nav-item">
     <a class="nav-link active" href="./publications.html" aria-current="page"> 
@@ -425,8 +440,17 @@ Latest: Optimising the yield from bronchoalveolar lavage on human participants i
 </div>
 <details class="pub-group">
 <summary>
-Latest: Reading a MultiQC report
+Latest: Power calculations: why you need one, and how to do it
 </summary>
+<div class="pub-card article-card">
+<p><span class="pub-year">01 December 2026</span></p>
+<section id="power-calculations-why-you-need-one-and-how-to-do-it" class="level3 pub-title">
+<h3 class="pub-title anchored" data-anchor-id="power-calculations-why-you-need-one-and-how-to-do-it">Power calculations: why you need one, and how to do it</h3>
+<p>Choosing a sample size before a study starts, with the pwr package and simulation, worked through on simulated cytokine data</p>
+<p><span class="article-tag">Statistics</span> <span class="article-tag">R</span> <span class="article-tag">Study design</span></p>
+<p><a href="./writing/power-calculations/index.html" class="btn btn-sm btn-primary">Read the article</a></p>
+</section>
+</div>
 <div class="pub-card article-card">
 <p><span class="pub-year">29 November 2026</span></p>
 <section id="reading-a-multiqc-report" class="level3 pub-title">

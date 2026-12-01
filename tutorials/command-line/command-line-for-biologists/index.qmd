@@ -38,7 +38,7 @@ The command line looks unfriendly at first, but you need surprisingly little of 
 5. Looking at a data file without opening it
 6. Saving what you find
 
-The last two sections use the simulated BAL dataset from my [tutorial series](../../../tutorials.qmd), so you can follow along and check your output against mine.
+The last two sections use the simulated BAL dataset from my [Data science tutorials](../../data-science/index.qmd), so you can follow along and check your output against mine.
 
 ::: {.callout-note appearance="simple"}
 ## How to read the commands

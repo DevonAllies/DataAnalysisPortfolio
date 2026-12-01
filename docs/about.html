@@ -299,10 +299,25 @@ ul.task-list li input[type="checkbox"] {
     <a class="nav-link" href="./projects.html"> 
 <span class="menu-text">Projects</span></a>
   </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="./tutorials.html"> 
-<span class="menu-text">Tutorials</span></a>
+  <li class="nav-item dropdown ">
+    <a class="nav-link dropdown-toggle" href="#" id="nav-menu-tutorials" role="link" data-bs-toggle="dropdown" aria-expanded="false">
+ <span class="menu-text">Tutorials</span>
+    </a>
+    <ul class="dropdown-menu" aria-labelledby="nav-menu-tutorials">    
+        <li>
+    <a class="dropdown-item" href="./tutorials.html">
+ <span class="dropdown-text">All tutorials</span></a>
   </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/data-science/index.html">
+ <span class="dropdown-text">Data science</span></a>
+  </li>  
+        <li>
+    <a class="dropdown-item" href="./tutorials/command-line/index.html">
+ <span class="dropdown-text">Bioinformatics on the command line</span></a>
+  </li>  
+    </ul>
+  </li>
   <li class="nav-item">
     <a class="nav-link" href="./publications.html"> 
 <span class="menu-text">Publications &amp; Writing</span></a>
@@ -484,7 +499,7 @@ ul.task-list li input[type="checkbox"] {
 <p>NGS pipelines · Variant calling · RNA-seq · pQTL mapping</p>
 <p><span class="skill-detail">Pipelines with Nextflow DSL2, BWA-MEM2, GATK, bcftools, samtools, FastQC, fastp, Ensembl VEP, HISAT2, StringTie and Ballgown. pQTL mapping with PLINK and tensorQTL. Host genetics and multi-omics.</span></p>
 </div>
-<p><span class="skill-proof">See it in: <a href="./projects/wgs-variant-calling-pipeline/index.html">WGS variant-calling pipeline</a> · <a href="./projects/chrx-rnaseq/index.html">chrX RNA-seq</a> · <a href="./tutorials.html#bioinformatics-on-the-command-line">Bioinformatics tutorials</a></span></p>
+<p><span class="skill-proof">See it in: <a href="./projects/wgs-variant-calling-pipeline/index.html">WGS variant-calling pipeline</a> · <a href="./projects/chrx-rnaseq/index.html">chrX RNA-seq</a> · <a href="./tutorials/command-line/index.html">Bioinformatics tutorials</a></span></p>
 </div>
 <div class="g-col-12 g-col-md-6 skill-card">
 <div class="skill-body">
@@ -492,7 +507,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Cleaning messy data · Exploratory analysis · Statistical testing · Effect sizes</p>
 <p><span class="skill-detail">Clinical, study and survey data in R (tidyverse), pandas and SQL. Tests: t-tests, Wilcoxon, ANOVA, chi-square and correlation, with FDR correction. Structured data capture in Excel.</span></p>
 </div>
-<p><span class="skill-proof">See it in: <a href="./tutorials.html#data-science">Data science tutorials</a> · <a href="./writing/choosing-statistics-for-cytokine-data/index.html">Statistics for cytokine data</a></span></p>
+<p><span class="skill-proof">See it in: <a href="./tutorials/data-science/index.html">Data science tutorials</a> · <a href="./writing/choosing-statistics-for-cytokine-data/index.html">Statistics for cytokine data</a></span></p>
 </div>
 <div class="g-col-12 g-col-md-6 skill-card">
 <div class="skill-body">

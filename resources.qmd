@@ -112,7 +112,7 @@ Goes with: the [chromosome X RNA-seq project](projects/chrx-rnaseq/index.qmd)
 
 The standard introduction to machine learning: regression, classification, resampling, trees and boosting, with Python labs. The PDF is free on the book's site.
 
-Goes with: the machine learning tutorial planned for the [Data science track](tutorials.qmd#data-science)
+Goes with: the machine learning tutorial planned for the [Data science track](tutorials/data-science/index.qmd)
 :::
 
 ::: {.g-col-12 .g-col-md-6 .pub-card}
@@ -124,7 +124,7 @@ Goes with: the machine learning tutorial planned for the [Data science track](tu
 
 How to explain what a model has learnt, including clear chapters on Shapley values and SHAP, permutation importance and partial dependence.
 
-Goes with: the machine learning tutorial planned for the [Data science track](tutorials.qmd#data-science)
+Goes with: the machine learning tutorial planned for the [Data science track](tutorials/data-science/index.qmd)
 :::
 
 ::: {.g-col-12 .g-col-md-6 .pub-card}
@@ -488,7 +488,7 @@ Free hands-on tutorials across genomics and bioinformatics
 <details class="pub-group">
 <summary>EDirect, ENA, SAMtools, IGV, FastQC, MultiQC, fastp, BWA, Bowtie2, minimap2 and the other tools from the command-line tutorials</summary>
 
-Each tool's own documentation, with the part of [Bioinformatics on the command line](tutorials.qmd#bioinformatics-on-the-command-line) that uses it.
+Each tool's own documentation, with the part of [Bioinformatics on the command line](tutorials/command-line/index.qmd) that uses it.
 
 ::: {.grid .resource-grid}
 ::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}

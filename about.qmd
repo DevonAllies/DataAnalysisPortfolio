@@ -207,7 +207,7 @@ NGS pipelines · Variant calling · RNA-seq · pQTL mapping
 [Pipelines with Nextflow DSL2, BWA-MEM2, GATK, bcftools, samtools, FastQC, fastp, Ensembl VEP, HISAT2, StringTie and Ballgown. pQTL mapping with PLINK and tensorQTL. Host genetics and multi-omics.]{.skill-detail}
 :::
 
-[See it in: [WGS variant-calling pipeline](projects/wgs-variant-calling-pipeline/index.qmd) · [chrX RNA-seq](projects/chrx-rnaseq/index.qmd) · [Bioinformatics tutorials](tutorials.qmd#bioinformatics-on-the-command-line)]{.skill-proof}
+[See it in: [WGS variant-calling pipeline](projects/wgs-variant-calling-pipeline/index.qmd) · [chrX RNA-seq](projects/chrx-rnaseq/index.qmd) · [Bioinformatics tutorials](tutorials/command-line/index.qmd)]{.skill-proof}
 :::
 
 ::: {.g-col-12 .g-col-md-6 .skill-card}
@@ -219,7 +219,7 @@ Cleaning messy data · Exploratory analysis · Statistical testing · Effect siz
 [Clinical, study and survey data in R (tidyverse), pandas and SQL. Tests: t-tests, Wilcoxon, ANOVA, chi-square and correlation, with FDR correction. Structured data capture in Excel.]{.skill-detail}
 :::
 
-[See it in: [Data science tutorials](tutorials.qmd#data-science) · [Statistics for cytokine data](writing/choosing-statistics-for-cytokine-data/index.qmd)]{.skill-proof}
+[See it in: [Data science tutorials](tutorials/data-science/index.qmd) · [Statistics for cytokine data](writing/choosing-statistics-for-cytokine-data/index.qmd)]{.skill-proof}
 :::
 
 ::: {.g-col-12 .g-col-md-6 .skill-card}
