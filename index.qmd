@@ -18,9 +18,9 @@ execute:
 listing:
   id: recent-projects
   contents:
-    - projects/wgs-variant-calling-pipeline/index.qmd
     - projects/credit-scorecard/index.qmd
     - projects/za-influenza-forecasting/index.qmd
+    - projects/wgs-variant-calling-pipeline/index.qmd
   type: grid
   grid-columns: 3
   max-description-length: 400   # show the whole description; the default cuts it at 175 characters

@@ -17,9 +17,9 @@
   {
     "listing": "/index.html",
     "items": [
-      "/projects/wgs-variant-calling-pipeline/index.html",
       "/projects/credit-scorecard/index.html",
-      "/projects/za-influenza-forecasting/index.html"
+      "/projects/za-influenza-forecasting/index.html",
+      "/projects/wgs-variant-calling-pipeline/index.html"
     ]
   },
   {
