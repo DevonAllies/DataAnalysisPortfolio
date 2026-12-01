@@ -51,6 +51,14 @@ From the diagnostic lab to data pipelines, most recent first: each step built on
 ::: {.edu-list .journey-list}
 
 ::: {.edu-item}
+[December 2026]{.edu-years}
+
+[<i class="bi bi-speedometer2"></i> Deploying and monitoring models]{.edu-title}
+
+A [credit risk scorecard](projects/credit-scorecard/index.qmd) run as a monthly Databricks job, with drift monitoring, SQL reporting views and a Power BI dashboard
+:::
+
+::: {.edu-item}
 [November 2026]{.edu-years}
 
 [<i class="bi bi-mortarboard"></i> Teaching]{.edu-title}

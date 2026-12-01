@@ -39,7 +39,7 @@ image: images/scorecard_executive.png
 :::
 
 [View the code on GitHub](https://github.com/DevonAllies/credit-pipeline-databricks){.btn .btn-primary}
-[Download the dashboard (PDF)](scorecard_dashboard.pdf){.btn .btn-outline-primary}
+[Download the Power BI dashboard (PDF)](scorecard_dashboard.pdf){.btn .btn-outline-primary}
 
 *All data in this project is simulated. No real customers or
 lenders are involved.*

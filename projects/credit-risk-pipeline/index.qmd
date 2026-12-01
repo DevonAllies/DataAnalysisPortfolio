@@ -24,7 +24,7 @@ format:
 - **Tools:** Databricks, PySpark, Delta Lake, SQL, scikit-learn, MLflow, Databricks AI/BI
 
 [View the code on GitHub](https://github.com/DevonAllies/credit-pipeline-databricks){.btn .btn-primary}
-[Open the live dashboard](https://dbc-6c4cb454-75d3.cloud.databricks.com/dashboardsv3/01f1d37289f81ae5a64c077cede169e6/published?o=7474644303483899){.btn .btn-outline-primary}
+[Download the Databricks dashboard (PDF)](dashboard.pdf){.btn .btn-outline-primary}
 :::
 
 ::: {.callout-important appearance="simple"}
@@ -139,7 +139,7 @@ Sex is in the data but **not** in the model. South Africa's National Credit Act 
 
 ## Dashboard
 
-The dashboard is built in Databricks AI/BI on the gold tables and gives a credit manager a one-page view of the portfolio.
+The dashboard is built in Databricks AI/BI on the gold tables and gives a credit manager a one-page view of the portfolio. The screenshots below show its main panels; the [full dashboard](dashboard.pdf) is available as a PDF.
 
 ![Portfolio overview: applications, loans disbursed, principal lent, default rate, approval decisions and the monthly disbursement trend.](images/dashboard_overview.png)
 
