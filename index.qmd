@@ -1,7 +1,7 @@
 ---
 title: "Devon Allies"
-subtitle: "Bioinformatician & Computational Biologist"
-description: "Devon Allies, bioinformatician and computational biologist in Cape Town: data science portfolio, R and Python tutorials, and TB research publications."
+subtitle: "Data Analyst & Bioinformatician"
+description: "Devon Allies, data analyst and bioinformatician in Cape Town: data pipelines, models and dashboards across health, genomics and finance; R, Python and command-line tutorials; and TB research publications."
 body-classes: hide-description   # description is for search/link previews only
 image: assets/images/og-card.jpg          # link-preview image
 include-in-header:                 # Google Search Console ownership check
@@ -71,7 +71,7 @@ shorten <- function(x, n = 22) {
 ```
 
 ::: {.home-intro}
-I'm a bioinformatician and computational biologist with over 15 years' experience in biomedical sciences, including 10 in tuberculosis research. I started at the lab bench, processing clinical samples and running flow cytometry, went on to coordinate multi-site clinical studies, and now build the pipelines and analyses that turn genomic and clinical data into results. The same habits (careful handling of messy data, reproducible pipelines and models I can explain) carry over beyond biology, as my [credit risk projects](projects/credit-scorecard/index.qmd) on a simulated lender show. I'm currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I'm open to research collaborations and freelance bioinformatics work.
+I'm a data analyst and bioinformatician. I build the pipelines, models and dashboards that turn messy data into decisions: genomic and clinical data, [public health surveillance](projects/za-influenza-forecasting/index.qmd) and [credit risk](projects/credit-scorecard/index.qmd). Behind that are over 15 years in biomedical science, including 10 in tuberculosis research. I started at the lab bench, processing clinical samples and running flow cytometry, and went on to coordinate multi-site clinical studies, so I know how the data I work with is produced. I'm currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I'm open to research collaborations and freelance data and bioinformatics work.
 
 [View projects](projects.qmd){.btn .btn-primary}
 [About me](about.qmd){.btn .btn-outline-primary}

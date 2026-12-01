@@ -1,6 +1,6 @@
 ---
 title: "About Me"
-description: "About Devon Allies: bioinformatician and computational biologist with 15+ years in immunology and biomedical science, including 10 in TB research, now a Data Analyst at Stellenbosch University. Education, certifications and skills."
+description: "About Devon Allies: data analyst and bioinformatician at Stellenbosch University, with 15+ years in immunology and biomedical science, including 10 in TB research. Education, certifications and skills."
 body-classes: hide-description categories-left   # description is for search/link previews only; categories-left puts "On this page" on the left (see styles.css)
 about:
   template: jolla
@@ -29,7 +29,7 @@ about:
       target: _blank
 ---
 
-I'm a bioinformatician and computational biologist with over 15 years of experience in immunology and biomedical science, including a decade in tuberculosis research. I specialise in clinical genomics and building scalable data pipelines that turn raw biological data into publication-ready insights.
+I'm a data analyst and bioinformatician with over 15 years of experience in immunology and biomedical science, including a decade in tuberculosis research. I build scalable data pipelines, models and dashboards that turn raw data into decisions and publication-ready insights, specialising in clinical and genomic data.
 
 My career began at the bench in diagnostic immunology at the NHLS (Tygerberg Hospital), running ELISAs, syphilis screening and CD4 counts. At Synexa Life Sciences I processed clinical samples, ran flow cytometry and worked on method development and validation, before moving into quality control at Biovac. I then spent a decade in TB research at Stellenbosch University. As a Technical Laboratory Officer in Immunology, I isolated PBMCs and cell subsets (MACS magnetic beads), cultured cells, stained them for surface and intracellular markers, and ran, sorted and analysed them by flow cytometry, before going on to coordinate multi-site clinical studies. Because I spent years generating and managing clinical data first-hand, I bring a deep understanding of biological context and data quality to my computational work.
 

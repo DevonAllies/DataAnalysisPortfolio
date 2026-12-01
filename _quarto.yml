@@ -18,7 +18,7 @@ project:
 
 website:
   title: "Devon Allies"
-  description: "Bioinformatician and computational biologist: data portfolio, tutorials and publications."
+  description: "Data analyst and bioinformatician: data portfolio, tutorials and publications."
   # Search and sharing: site-url makes Quarto write docs/sitemap.xml;
   # open-graph adds link-preview tags to every page.
   site-url: "https://devonallies.co.za/"

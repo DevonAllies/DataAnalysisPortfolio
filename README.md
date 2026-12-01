@@ -2,7 +2,7 @@
 
 **Live site: <https://devonallies.co.za/>**
 
-The personal website and data portfolio of a bioinformatician and computational biologist, currently a Data Analyst at Stellenbosch University. I've worked in biomedical science for over 15 years, including 10 in immunology and tuberculosis research, from the lab bench to clinical study coordination and data pipelines.
+The personal website and data portfolio of a data analyst and bioinformatician, currently a Data Analyst at Stellenbosch University. I've worked in biomedical science for over 15 years, including 10 in immunology and tuberculosis research, from the lab bench to clinical study coordination and data pipelines.
 
 The site has five sections:
 
