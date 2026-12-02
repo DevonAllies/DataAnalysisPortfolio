@@ -7,7 +7,7 @@ listing:
   contents: projects
   type: grid
   grid-columns: 2
-  sort: "date desc"
+  sort: ["date desc", "title"]   # same-day projects by title: scorecard, forecasting, AWS (as on the home page)
   date-format: "YYYY"
   fields: [image, date, title, description, categories]
   categories: true      # tag list in the sidebar; click a tag to filter the cards

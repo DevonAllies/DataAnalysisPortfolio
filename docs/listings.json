@@ -2,15 +2,15 @@
   {
     "listing": "/projects.html",
     "items": [
-      "/projects/aws-flunet-pipeline/index.html",
       "/projects/credit-scorecard/index.html",
       "/projects/za-influenza-forecasting/index.html",
+      "/projects/aws-flunet-pipeline/index.html",
       "/projects/credit-risk-pipeline/index.html",
       "/projects/bal-databricks-pipeline/index.html",
       "/projects/chrx-rnaseq/index.html",
       "/projects/covid19-blood-counts/index.html",
-      "/projects/r-python-workflow/index.html",
       "/projects/tb-global-trends/index.html",
+      "/projects/r-python-workflow/index.html",
       "/projects/wgs-variant-calling-pipeline/index.html"
     ]
   },
