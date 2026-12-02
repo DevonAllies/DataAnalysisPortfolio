@@ -6,7 +6,7 @@
 #
 # Shown as tables: data frames and tibbles (long ones cut to their first rows,
 # like the console), table() and matrix results, ANOVA summaries, Tukey's test,
-# pairwise test grids, and named number vectors. Printed text such as glimpse(),
+# pairwise test grids, anova()/drop1() tables, and named number vectors. Printed text such as glimpse(),
 # str() and test results (t.test(), chisq.test(), ...) is left as it is.
 # To keep one chunk's console output (to show a tibble's column types, say),
 # give it the chunk option  #| render: !expr knitr::normal_print
@@ -58,6 +58,20 @@ registerS3method("knit_print", "TukeyHSD", function(x, ...) {
 registerS3method("knit_print", "pairwise.htest", function(x, ...) {
   m <- x$p.value
   show_kable(ifelse(is.na(m), "-", fmt_p(m, digits = 2)), align = "r")
+})
+
+# anova(), drop1() and AIC tables (Tutorial 6): blanks for missing cells, p-values as
+# R prints them, other numbers to 4 significant figures, and drop1()'s "<none>" row
+# label kept visible (on its own it would be read as an HTML tag and vanish)
+registerS3method("knit_print", "anova", function(x, ...) {
+  d <- as.data.frame(x)
+  rownames(d) <- sub("^<none>$", "`<none>`", trimws(rownames(d)))
+  for (col in names(d)) {
+    v <- d[[col]]
+    d[[col]] <- if (startsWith(col, "Pr(")) fmt_p(v)
+                else vapply(v, \(z) if (is.na(z)) "" else format(signif(z, 4), scientific = abs(z) >= 1e6), "")
+  }
+  show_kable(d, align = "r")
 })
 
 # A named vector of numbers (such as two sample sizes) as a one-row table
