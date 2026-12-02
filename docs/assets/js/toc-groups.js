@@ -79,4 +79,7 @@
   };
   window.addEventListener("hashchange", fromHash);
   fromHash();
+  // Run again once the page has fully loaded: the browser can reset the scroll
+  // position after the group opens, leaving the reader at the top of the page
+  window.addEventListener("load", () => setTimeout(fromHash, 50));
 })();

@@ -42,8 +42,16 @@ website:
             text: Data science
           - href: tutorials/command-line/index.qmd
             text: Bioinformatics on the command line
-      - href: publications.qmd
-        text: Publications & Writing
+      - text: Publications & Writing
+        menu:
+          - href: publications.qmd
+            text: All publications & writing
+          - href: publications.qmd#peer-reviewed-papers
+            text: Peer-reviewed papers
+          - href: publications.qmd#articles
+            text: Articles
+          - href: publications.qmd#on-medium
+            text: On Medium
       - href: resources.qmd
         text: Resources
       - href: about.qmd
