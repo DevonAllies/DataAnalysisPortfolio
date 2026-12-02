@@ -1,0 +1,37 @@
+---
+title: "Articles"
+subtitle: "Longer articles on this site, with the data and code to follow along"
+description: "Articles by Devon Allies on statistics, study design and data in biology, with the data and code to follow along."
+body-classes: hide-description   # description is for search/link previews only
+engine: knitr
+toc: true
+toc-depth: 2
+toc-location: left
+include-after-body:
+  text: '<script src="/assets/js/toc-groups.js"></script>'   # lists each article in "On this page"
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: load
+source(here::here("publications", "_pubs.R"))
+```
+
+::: {.pub-intro}
+Longer articles published on this site, with the data and code to follow along. Newest first. Step-by-step tutorials are on the [Tutorials](../tutorials.qmd) page.
+:::
+
+## Articles
+
+```{r}
+#| label: articles
+#| output: asis
+for (a in site_articles) article_card(a)
+```
+
+## More writing
+
+[**Peer-reviewed papers**](papers.qmd) from my TB research, and plain-language posts [**on Medium**](medium.qmd). Or see [all publications & writing](../publications.qmd).

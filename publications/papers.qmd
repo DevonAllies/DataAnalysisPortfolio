@@ -1,0 +1,40 @@
+---
+title: "Peer-reviewed papers"
+subtitle: "TB research from Stellenbosch University's Division of Molecular Biology and Human Genetics"
+description: "Peer-reviewed tuberculosis research co-authored by Devon Allies in Scientific Reports, BMC Infectious Diseases and The Lancet Infectious Diseases."
+body-classes: hide-description   # description is for search/link previews only
+engine: knitr
+toc: true
+toc-depth: 2
+toc-location: left
+include-after-body:
+  text: '<script src="/assets/js/toc-groups.js"></script>'   # lists each paper in "On this page"
+link-external-newwindow: true   # DOI and PubMed links open in a new tab
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: load
+source(here::here("publications", "_pubs.R"))
+```
+
+::: {.pub-intro}
+My work at Stellenbosch University's Division of Molecular Biology and Human Genetics has contributed to `r length(pubs)` peer-reviewed papers, cited `r total_cites` times according to Crossref. Newest first.
+
+[ORCID: `r pubs_data$orcid`](https://orcid.org/`r pubs_data$orcid`){.btn .btn-sm .btn-outline-primary}
+:::
+
+## Papers
+
+```{r}
+#| label: papers
+#| output: asis
+for (p in pubs) paper_card(p)
+```
+
+## More writing
+
+[**Articles**](articles.qmd) on this site, with the data and code to follow along, and plain-language posts [**on Medium**](medium.qmd). Or see [all publications & writing](../publications.qmd).

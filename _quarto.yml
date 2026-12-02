@@ -46,11 +46,11 @@ website:
         menu:
           - href: publications.qmd
             text: All publications & writing
-          - href: publications.qmd#peer-reviewed-papers
+          - href: publications/papers.qmd
             text: Peer-reviewed papers
-          - href: publications.qmd#articles
+          - href: publications/articles.qmd
             text: Articles
-          - href: publications.qmd#on-medium
+          - href: publications/medium.qmd
             text: On Medium
       - href: resources.qmd
         text: Resources

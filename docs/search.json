@@ -690,14 +690,14 @@
     "href": "publications.html",
     "title": "Publications & Writing",
     "section": "",
-    "text": "My work at Stellenbosch University’s Division of Molecular Biology and Human Genetics has contributed to 3 peer-reviewed papers, cited 106 times according to Crossref.\nORCID: 0000-0001-8928-4334\n\n\n\nLatest: Optimising the yield from bronchoalveolar lavage on human participants in infectious disease immunology research\n\n\n2023\n\n\nShaw JA, Meiring M, Allies D, et al.\nScientific Reports. 2023;13(1):8859\nAuthor 3 of 39 · Cited 10 times\nDOI PubMed Free full text\n\n\n\n2022\n\n\nJones A, Saini J, Kriel B, … Allies D, et al.\nBMC Infectious Diseases. 2022;22(1):327\nAuthor 6 of 15 · Cited 13 times\nDOI\n\n\n\n2022\n\n\nCotton MF, Madhi SA, Luabeya AK, … Allies DL, et al.\nThe Lancet Infectious Diseases. 2022;22(10):1472-1483\nAuthor 19 of 26 · Cited 83 times\nDOI PubMed"
+    "text": "There are three kinds of writing here: peer-reviewed research papers, longer articles on this site, and shorter plain-language posts on Medium."
   },
   {
     "objectID": "publications.html#peer-reviewed-papers",
     "href": "publications.html#peer-reviewed-papers",
     "title": "Publications & Writing",
-    "section": "",
-    "text": "My work at Stellenbosch University’s Division of Molecular Biology and Human Genetics has contributed to 3 peer-reviewed papers, cited 106 times according to Crossref.\nORCID: 0000-0001-8928-4334\n\n\n\nLatest: Optimising the yield from bronchoalveolar lavage on human participants in infectious disease immunology research\n\n\n2023\n\n\nShaw JA, Meiring M, Allies D, et al.\nScientific Reports. 2023;13(1):8859\nAuthor 3 of 39 · Cited 10 times\nDOI PubMed Free full text\n\n\n\n2022\n\n\nJones A, Saini J, Kriel B, … Allies D, et al.\nBMC Infectious Diseases. 2022;22(1):327\nAuthor 6 of 15 · Cited 13 times\nDOI\n\n\n\n2022\n\n\nCotton MF, Madhi SA, Luabeya AK, … Allies DL, et al.\nThe Lancet Infectious Diseases. 2022;22(10):1472-1483\nAuthor 19 of 26 · Cited 83 times\nDOI PubMed"
+    "section": "Peer-reviewed papers",
+    "text": "Peer-reviewed papers\nTB research from my work at Stellenbosch University’s Division of Molecular Biology and Human Genetics: 3 papers, cited 106 times according to Crossref.\nLatest: Optimising the yield from bronchoalveolar lavage on human participants in infectious disease immunology research (Scientific Reports, 2023).\nAll peer-reviewed papers"
   },
   {
     "objectID": "publications.html#on-this-site",
@@ -711,7 +711,7 @@
     "href": "publications.html#articles",
     "title": "Publications & Writing",
     "section": "Articles",
-    "text": "Articles\n\nLonger articles published on this site, with the data and code to follow along. Step-by-step tutorials are on the Tutorials page.\n\n\n\nLatest: Power calculations: why you need one, and how to do it\n\n\n01 December 2026\n\nPower calculations: why you need one, and how to do it\nChoosing a sample size before a study starts, with the pwr package and simulation, worked through on simulated cytokine data\nStatistics R Study design\nRead the article\n\n\n\n29 November 2026\n\nReading a MultiQC report\nWhat each table and plot shows, what a good library looks like, and which flags need action, worked through on a real report from four tuberculosis genomes\nBioinformatics Quality control Sequencing\nRead the article\n\n\n\n25 November 2026\n\nExcel for capturing data, not analysing it\nWhy spreadsheets make a risky place to analyse data, and how to set one up so the data going in is clean\nData management Excel R\nRead the article\n\n\n\n20 November 2026\n\nChoosing the right statistics for cytokine data\nValues below the detection limit, skewed concentrations and 27 tests at once, worked through on simulated plasma data\nStatistics R Cytokines\nRead the article"
+    "text": "Articles\nLonger articles published on this site, with the data and code to follow along. Step-by-step tutorials are on the Tutorials page.\n4 articles so far. Latest: Power calculations: why you need one, and how to do it.\nAll articles"
   },
   {
     "objectID": "tutorials.html#coming-next",
@@ -914,7 +914,7 @@
     "href": "publications.html#on-medium",
     "title": "Publications & Writing",
     "section": "On Medium",
-    "text": "On Medium\n\nPlain-language writing on Medium about reproducible research, scientific writing with Quarto, and what sim racing and flight simulators taught me about checklists.\nAll articles on Medium\n\n\n\nLatest: Enhancing Reproducibility: A Deep Dive into My Updated Quarto Scientific Writing Template\n\n\n04 June 2025 · 2 min read\n\nEnhancing Reproducibility: A Deep Dive into My Updated Quarto Scientific Writing Template\nIn May, I wrote an article detailing my switch to RStudio® for scientific writing. I also introduced the concept of reproducibility, mentioning a template I’m creating to help myself and students. This article stemmed from my personal frustrations with managing figures and citations with traditional…\nrstudio reproducibility r-markdown quarto\nRead on Medium\n\n\n\n25 May 2025 · 3 min read\n\nLanding the Truth: How a Flight Simulator Sparked My Obsession with Reproducibility in Academia\nI am an avid sim racer, primarily iRacing®, but I’ve recently started exploring X-Plane 12® more and more. Now, when I say “started,” I mean I have less than 100 hours in, have done a few flights, and only landed successfully three times. And how…\nquarto bioinformatics reproducibility r-markdown\nRead on Medium\n\n\n\n14 May 2025 · 4 min read\n\nHow I Survived My Thesis’s Figure Chaos — And Found a Better Way With Quarto\nIn October 2024, as I was trying to finalize my mini-thesis for my postgraduate degree, frustration mounted. The culprit? Microsoft® Word. My figures seemed to have a mind of their own, shifting inexplicably with even minor adjustments. Adding to this, I frequently stumbled over the…\nreproducible-research students bioinformatics data-analysis reproducibility\nRead on Medium"
+    "text": "On Medium\nPlain-language writing about reproducible research, scientific writing with Quarto, and what sim racing and flight simulators taught me about checklists.\n3 posts so far. Latest: Enhancing Reproducibility: A Deep Dive into My Updated Quarto Scientific Writing Template.\nAll posts on Medium"
   },
   {
     "objectID": "tutorials.html",
@@ -1895,5 +1895,68 @@
     "title": "Bioinformatics on the command line",
     "section": "The other track",
     "text": "The other track\nData science: R and Python on a simulated TB study, from importing and cleaning messy data to statistical tests and effect sizes. Or see all tutorials."
+  },
+  {
+    "objectID": "publications/papers.html",
+    "href": "publications/papers.html",
+    "title": "Peer-reviewed papers",
+    "section": "",
+    "text": "My work at Stellenbosch University’s Division of Molecular Biology and Human Genetics has contributed to 3 peer-reviewed papers, cited 106 times according to Crossref. Newest first.\nORCID: 0000-0001-8928-4334"
+  },
+  {
+    "objectID": "publications/papers.html#papers",
+    "href": "publications/papers.html#papers",
+    "title": "Peer-reviewed papers",
+    "section": "Papers",
+    "text": "Papers\n\n2023\n\nOptimising the yield from bronchoalveolar lavage on human participants in infectious disease immunology research\nShaw JA, Meiring M, Allies D, et al.\nScientific Reports. 2023;13(1):8859\nAuthor 3 of 39 · Cited 10 times\nDOI PubMed Free full text\n\n\n\n2022\n\nSputum lipoarabinomannan (LAM) as a biomarker to determine sputum mycobacterial load: exploratory and model-based analyses of integrated data from four cohorts\nJones A, Saini J, Kriel B, … Allies D, et al.\nBMC Infectious Diseases. 2022;22(1):327\nAuthor 6 of 15 · Cited 13 times\nDOI\n\n\n\n2022\n\nSafety and immunogenicity of VPM1002 versus BCG in South African newborn babies: a randomised, phase 2 non-inferiority double-blind controlled trial\nCotton MF, Madhi SA, Luabeya AK, … Allies DL, et al.\nThe Lancet Infectious Diseases. 2022;22(10):1472-1483\nAuthor 19 of 26 · Cited 83 times\nDOI PubMed"
+  },
+  {
+    "objectID": "publications/papers.html#more-writing",
+    "href": "publications/papers.html#more-writing",
+    "title": "Peer-reviewed papers",
+    "section": "More writing",
+    "text": "More writing\nArticles on this site, with the data and code to follow along, and plain-language posts on Medium. Or see all publications & writing."
+  },
+  {
+    "objectID": "publications/articles.html",
+    "href": "publications/articles.html",
+    "title": "Articles",
+    "section": "",
+    "text": "Longer articles published on this site, with the data and code to follow along. Newest first. Step-by-step tutorials are on the Tutorials page."
+  },
+  {
+    "objectID": "publications/articles.html#articles",
+    "href": "publications/articles.html#articles",
+    "title": "Articles",
+    "section": "Articles",
+    "text": "Articles\n\n01 December 2026\n\nPower calculations: why you need one, and how to do it\nChoosing a sample size before a study starts, with the pwr package and simulation, worked through on simulated cytokine data\nStatistics R Study design\nRead the article\n\n\n\n29 November 2026\n\nReading a MultiQC report\nWhat each table and plot shows, what a good library looks like, and which flags need action, worked through on a real report from four tuberculosis genomes\nBioinformatics Quality control Sequencing\nRead the article\n\n\n\n25 November 2026\n\nExcel for capturing data, not analysing it\nWhy spreadsheets make a risky place to analyse data, and how to set one up so the data going in is clean\nData management Excel R\nRead the article\n\n\n\n20 November 2026\n\nChoosing the right statistics for cytokine data\nValues below the detection limit, skewed concentrations and 27 tests at once, worked through on simulated plasma data\nStatistics R Cytokines\nRead the article"
+  },
+  {
+    "objectID": "publications/articles.html#more-writing",
+    "href": "publications/articles.html#more-writing",
+    "title": "Articles",
+    "section": "More writing",
+    "text": "More writing\nPeer-reviewed papers from my TB research, and plain-language posts on Medium. Or see all publications & writing."
+  },
+  {
+    "objectID": "publications/medium.html",
+    "href": "publications/medium.html",
+    "title": "On Medium",
+    "section": "",
+    "text": "Plain-language writing on Medium about reproducible research, scientific writing with Quarto, and what sim racing and flight simulators taught me about checklists. Newest first.\nAll articles on Medium"
+  },
+  {
+    "objectID": "publications/medium.html#posts",
+    "href": "publications/medium.html#posts",
+    "title": "On Medium",
+    "section": "Posts",
+    "text": "Posts\n\n04 June 2025 · 2 min read\n\nEnhancing Reproducibility: A Deep Dive into My Updated Quarto Scientific Writing Template\nIn May, I wrote an article detailing my switch to RStudio® for scientific writing. I also introduced the concept of reproducibility, mentioning a template I’m creating to help myself and students. This article stemmed from my personal frustrations with managing figures and citations with traditional…\nrstudio reproducibility r-markdown quarto\nRead on Medium\n\n\n\n25 May 2025 · 3 min read\n\nLanding the Truth: How a Flight Simulator Sparked My Obsession with Reproducibility in Academia\nI am an avid sim racer, primarily iRacing®, but I’ve recently started exploring X-Plane 12® more and more. Now, when I say “started,” I mean I have less than 100 hours in, have done a few flights, and only landed successfully three times. And how…\nquarto bioinformatics reproducibility r-markdown\nRead on Medium\n\n\n\n14 May 2025 · 4 min read\n\nHow I Survived My Thesis’s Figure Chaos — And Found a Better Way With Quarto\nIn October 2024, as I was trying to finalize my mini-thesis for my postgraduate degree, frustration mounted. The culprit? Microsoft® Word. My figures seemed to have a mind of their own, shifting inexplicably with even minor adjustments. Adding to this, I frequently stumbled over the…\nreproducible-research students bioinformatics data-analysis reproducibility\nRead on Medium"
+  },
+  {
+    "objectID": "publications/medium.html#more-writing",
+    "href": "publications/medium.html#more-writing",
+    "title": "On Medium",
+    "section": "More writing",
+    "text": "More writing\nPeer-reviewed papers from my TB research, and articles on this site with the data and code to follow along. Or see all publications & writing."
   }
 ]

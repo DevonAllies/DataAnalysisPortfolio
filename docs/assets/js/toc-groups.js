@@ -1,10 +1,10 @@
 // "On this page" for pages with collapsible groups (<details class="pub-group">),
-// used by publications.qmd and resources.qmd.
+// used by resources.qmd, the publications/ pages and the tutorial track pages.
 //
 // - Under each section's entry, lists the cards inside it (each card title is
 //   a small heading: .pub-title or .resource-title). The sub-list shows while
 //   that section's group is open, so the contents stay short.
-// - Clicking a section's entry opens its group; clicking a card's entry opens
+// - Clicking a section's entry opens its group and closes the others; clicking a card's entry opens
 //   the group and scrolls to the card.
 (function () {
   const toc = document.getElementById("TOC");
@@ -19,11 +19,18 @@
   // The section id that belongs to a card heading (Quarto wraps headings in <section id=...>)
   const idOf = h => (h.closest("section") && h.closest("section").id) || h.id || h.dataset.anchorId;
 
+  // Opens the group(s) for el and closes every other group, so only the
+  // section being read stays open (in the page and in "On this page")
   function openFor(el) {
+    const keep = [];
     const group = el.closest("details.pub-group");
-    if (group) group.open = true;
+    if (group) keep.push(group);
     const section = el.closest("section");
-    if (section) groupsOf(section).forEach(d => (d.open = true));
+    if (section) keep.push(...groupsOf(section));
+    keep.forEach(d => (d.open = true));
+    document.querySelectorAll("main details.pub-group").forEach(d => {
+      if (!d.contains(el) && !keep.some(k => d === k || d.contains(k))) d.open = false;
+    });
   }
 
   // Group card headings under the nearest enclosing section that has its own TOC entry
@@ -60,7 +67,8 @@
     const groups = section ? groupsOf(section) : [];
     const outer = section && section.closest("details.pub-group");
     if (outer) groups.push(outer);
-    const sync = () => ul.classList.toggle("open", groups.some(d => d.open));
+    // (always, on a page whose cards sit in no group)
+    const sync = () => ul.classList.toggle("open", groups.length === 0 || groups.some(d => d.open));
     groups.forEach(d => d.addEventListener("toggle", sync));
     sync();
   });

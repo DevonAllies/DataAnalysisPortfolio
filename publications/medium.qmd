@@ -1,0 +1,40 @@
+---
+title: "On Medium"
+subtitle: "Plain-language writing on reproducible research and scientific writing"
+description: "Plain-language writing by Devon Allies on Medium about reproducible research, scientific writing with Quarto, and what sim racing and flight simulators teach about checklists."
+body-classes: hide-description   # description is for search/link previews only
+engine: knitr
+toc: true
+toc-depth: 2
+toc-location: left
+include-after-body:
+  text: '<script src="/assets/js/toc-groups.js"></script>'   # lists each post in "On this page"
+link-external-newwindow: true   # Medium links open in a new tab
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: load
+source(here::here("publications", "_pubs.R"))
+```
+
+::: {.pub-intro}
+Plain-language writing on Medium about reproducible research, scientific writing with Quarto, and what sim racing and flight simulators taught me about checklists. Newest first.
+
+[All articles on Medium](https://medium.com/@alliesdl){.btn .btn-sm .btn-outline-primary}
+:::
+
+## Posts
+
+```{r}
+#| label: medium
+#| output: asis
+for (a in medium) medium_card(a)
+```
+
+## More writing
+
+[**Peer-reviewed papers**](papers.qmd) from my TB research, and [**articles**](articles.qmd) on this site with the data and code to follow along. Or see [all publications & writing](../publications.qmd).
