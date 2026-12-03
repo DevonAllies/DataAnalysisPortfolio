@@ -41,6 +41,8 @@ An **A/B test** is an experiment: people are split at random into two groups, on
 
 The statistics for a simple A/B test are a test most people have already met: comparing two proportions. Most of the work, and most of the mistakes, are elsewhere: checking that the split really was random, choosing what to measure, and resisting the temptation to look early or slice the results until something turns up [@kohavi2020]. This article works through all of it on one experiment.
 
+None of this is new to anyone who has worked on clinical trials. An A/B test is a **randomised controlled trial** run on users instead of patients, and trials have long-standing rules for the same problems: participants are allocated at random, the primary outcome is named before the trial starts, any interim looks at the data are planned in advance with rules for stopping, harms are reported alongside benefits, and the report follows a standard checklist, CONSORT [@schulz2010]. I came to A/B testing from clinical research, where I worked with data from randomised trials, and those habits carry straight over: the pre-specified primary metric (section 1), the guardrails (the equivalent of monitoring for harms), the fixed end date (section 9) and the write-up (section 10) all have a counterpart in a trial.
+
 ::: {.callout-important appearance="simple"}
 ## Simulated data
 
@@ -107,6 +109,7 @@ This gives exactly equal groups, which is the usual choice when everyone is know
 ```{r}
 #| label: assign-hash
 #| code-fold: false
+# Uses the digest package for the hash: install it once with install.packages("digest")
 assign_group <- function(id, experiment = "savings-nudge-2026") {
   hash <- vapply(paste0(experiment, id), digest::digest, character(1),
                  algo = "md5", serialize = FALSE)
@@ -130,7 +133,7 @@ tibble(Method = c("Coin toss", "Shuffle", "Hash of the user ID"),
   show_table()
 ```
 
-The coin toss and the hash give groups close to, but not exactly, half each; the shuffle gives exactly half. (The check in section 3 gives p = `r round(chisq.test(table(hashed))$p.value, 2)` for the hash's split: no sign of a problem.) All three are fair. What matters is that **nothing about the user** decides their group, which is what section 3 checks.
+The coin toss and the hash give groups close to, but not exactly, half each; the shuffle gives exactly half. (Running the chi-square check from section 3 on the hash's split, `chisq.test(table(hashed))`, gives p = `r round(chisq.test(table(hashed))$p.value, 2)`: no sign of a problem.) All three are fair. What matters is that **nothing about the user** decides their group, which is what section 3 checks.
 
 ## 2. Before the experiment: how many users?
 
@@ -144,7 +147,7 @@ pwr.2p.test(h = ES.h(0.104, 0.084), power = 0.80, sig.level = 0.05)
 
 ```{r}
 #| label: power-n
-#| include: false
+#| code-summary: "Show the code: the sample size, rounded up"
 n_needed <- ceiling(pwr.2p.test(h = ES.h(0.104, 0.084), power = 0.80)$n)
 ```
 
@@ -192,7 +195,7 @@ chisq.test(table(ab$group), p = c(0.5, 0.5))
 
 ```{r}
 #| label: srm-values
-#| include: false
+#| code-summary: "Show the code: keeping the p-value for the text"
 srm_p <- chisq.test(table(ab$group), p = c(0.5, 0.5))$p.value
 ```
 
@@ -234,7 +237,7 @@ ab |>
 
 ```{r}
 #| label: ios-balance-tests
-#| include: false
+#| code-summary: "Show the code: testing the iOS groups for differences"
 ios <- filter(ab, device == "iOS")
 balance_p <- c(age    = wilcox.test(age ~ group, ios)$p.value,
                tenure = wilcox.test(tenure_months ~ group, ios)$p.value,
@@ -244,7 +247,12 @@ balance_p <- c(age    = wilcox.test(age ~ group, ios)$p.value,
 
 The two iOS groups look alike (the smallest p-value comparing them is `r round(min(balance_p), 2)`). That's reassuring, but it only covers what was measured: the extra users could still differ in ways the data doesn't record.
 
-**What to do about it.** The honest options are to fix the bug and rerun the test, or to analyse the part of the data that isn't affected and report the problem. Here, the analysis below uses **Android users as the main result**, because their split shows no sign of a problem, and repeats it on all users to see whether the answer changes. Quietly dropping the extra treatment users to make the groups equal isn't an option: there's no way to tell which users are the "extra" ones.
+**What to do about it.** The right fix is to find the bug, fix it and **rerun the test**. Until then, any result from this experiment is **provisional**. To see what the data suggest in the meantime, the analysis below uses **Android users**, whose split shows no sign of a problem, and repeats it on all users and on iOS alone to see whether the answer changes. That choice has two limitations, and both belong in the report:
+
+- **It was made after seeing the data.** Deciding which users to analyse once a problem has turned up is the kind of flexibility that section 1 warns against: it wasn't in the plan. The Android result is a reasonable guess, not a confirmed finding.
+- **A clean-looking split doesn't prove Android is unaffected.** The check only detects problems that change the group sizes. A bug that dropped users evenly from both groups, or changed what some users saw without changing which group they were counted in, would pass it.
+
+Quietly dropping the extra treatment users to make the groups equal isn't an option either: there's no way to tell which users are the "extra" ones.
 
 ```{r}
 #| label: android
@@ -269,7 +277,7 @@ prop.test(x = counts$opted_in, n = counts$users)
 
 ```{r}
 #| label: prop-values
-#| include: false
+#| code-summary: "Show the code: the rates, difference and lift used in the text"
 primary <- prop.test(x = counts$opted_in, n = counts$users)
 rate_c <- unname(primary$estimate[1]); rate_t <- unname(primary$estimate[2])
 diff_pp <- (rate_t - rate_c) * 100
@@ -319,13 +327,13 @@ bind_rows(compare_rates(android, "Android (main analysis)"),
   show_table()
 ```
 
-The estimate is about the same whichever users are included, and the iOS-only result (with a wider interval, because there are fewer iOS users) points the same way. So the sample ratio mismatch doesn't seem to have changed the answer here. It still belongs in the report, and the iOS assignment still needs fixing before the next experiment.
+The estimate is about the same whichever users are included, and the iOS-only result (with a wider interval, because there are fewer iOS users) points the same way. That's encouraging: whatever caused the mismatch hasn't obviously changed the answer. But consistent results can't rule out a problem that affects every device, so the result stays provisional until the test is rerun with the iOS bug fixed.
 
 ## 5. Guardrails: did the nudge do harm?
 
 ```{r}
 #| label: guardrails
-#| include: false
+#| code-summary: "Show the code: two-proportion and Fisher tests for each guardrail"
 guard <- function(var) {
   x <- android |> group_by(group) |> summarise(s = sum(.data[[var]]), n = n())
   t <- prop.test(x$s, x$n)
@@ -352,7 +360,17 @@ tibble(Metric = c("Uninstalled the app", "Logged a complaint"),
 
 Both guardrails are a little higher with the nudge, and neither difference is significant. That **doesn't** mean the nudge is harmless. A non-significant result means the data can't tell; the confidence interval shows how much harm the data can't rule out. For uninstalls, the interval runs up to about **`r sprintf("%.2f", unin$hi)` percentage points**: the nudge might cost up to that many extra uninstalls for every 100 users. Whether that's acceptable is a business decision, best made **before** the test, by setting the largest increase the team would accept and checking that the interval stays below it.
 
-Complaints are rare (`r comp$s[1]` and `r comp$s[2]` in the two groups). With counts this small, Fisher's exact test is the safer choice; it gives p = `r signif(comp$fisher_p, 2)`, telling the same story.
+Complaints are rare (`r comp$s[1]` and `r comp$s[2]` in the two groups). With counts this small, **Fisher's exact test** is the safer choice, because it doesn't rely on the large-sample approximation that `prop.test()` uses:
+
+```{r}
+#| label: fisher
+#| code-fold: false
+complaints <- table(android$group, android$complaint_logged)
+complaints
+fisher.test(complaints)
+```
+
+It gives p = `r signif(comp$fisher_p, 2)`, telling the same story.
 
 ## 6. A skewed outcome: rand saved
 
@@ -386,9 +404,17 @@ boot_diff <- replicate(4000, mean(sample(saved_t, replace = TRUE)) -
 quantile(boot_diff, c(0.025, 0.975))
 ```
 
+The Welch t-test on the same data:
+
+```{r}
+#| label: welch
+#| code-fold: false
+t.test(saved_t, saved_c)
+```
+
 ```{r}
 #| label: saved-values
-#| include: false
+#| code-summary: "Show the code: the Welch t-test, bootstrap interval and medians used below"
 welch <- t.test(saved_t, saved_c)
 boot_ci <- quantile(boot_diff, c(0.025, 0.975))
 median_savers <- tapply(android$amount_saved_30d_zar[android$opted_in == 1],
@@ -462,7 +488,7 @@ anova(no_interaction, interaction, test = "Chisq")
 
 ```{r}
 #| label: interaction-p
-#| include: false
+#| code-summary: "Show the code: keeping the interaction p-value for the text"
 int_p <- anova(no_interaction, interaction, test = "Chisq")$`Pr(>Chi)`[2]
 ```
 
@@ -520,9 +546,9 @@ The simplest protection is the one used here: fix the sample size in advance (se
 
 A good A/B test report gives the decision-maker everything needed to judge the result, including the problems:
 
-> **Savings nudge experiment, 1–28 September 2026.** `r format(nrow(ab), big.mark = ",")` users were randomised to the current app or the app with a savings nudge; the primary metric was opening a savings pocket within 30 days. A sample ratio mismatch was found (`r format(sum(ab$group == "treatment"), big.mark = ",")` treatment vs `r format(sum(ab$group == "control"), big.mark = ",")` control, p < 0.001), confined to iOS, so the main analysis uses Android users (n = `r format(nrow(android), big.mark = ",")`). In Android users, the nudge raised opt-in from `r pct(rate_c)` to `r pct(rate_t)`, a difference of `r sprintf("%.1f", diff_pp)` percentage points (95% CI `r sprintf("%.1f", ci_pp[1])` to `r sprintf("%.1f", ci_pp[2])`; relative lift `r pct(lift, 1)`), and the result was similar across all users. Mean rand saved per user rose by R`r round(mean(saved_t) - mean(saved_c))` (95% CI R`r round(boot_ci[1])` to R`r round(boot_ci[2])`), driven by more users starting to save. Uninstalls and complaints were slightly higher with the nudge, but not significantly; the data can't rule out up to `r sprintf("%.2f", unin$hi)` extra uninstalls per 100 users. **Recommendation:** fix the iOS assignment, then roll out the nudge while monitoring uninstalls.
+> **Savings nudge experiment, 1–28 September 2026.** `r format(nrow(ab), big.mark = ",")` users were randomised to the current app or the app with a savings nudge; the primary metric was opening a savings pocket within 30 days. A sample ratio mismatch was found (`r format(sum(ab$group == "treatment"), big.mark = ",")` treatment vs `r format(sum(ab$group == "control"), big.mark = ",")` control, p < 0.001), confined to iOS. Its cause hasn't been found, so these results are **provisional**: the analysis uses Android users (n = `r format(nrow(android), big.mark = ",")`), a choice made after the mismatch was found, and checks it against all users. In Android users, the nudge raised opt-in from `r pct(rate_c)` to `r pct(rate_t)`, a difference of `r sprintf("%.1f", diff_pp)` percentage points (95% CI `r sprintf("%.1f", ci_pp[1])` to `r sprintf("%.1f", ci_pp[2])`; relative lift `r pct(lift, 1)`), and the result was similar across all users. Mean rand saved per user rose by R`r round(mean(saved_t) - mean(saved_c))` (95% CI R`r round(boot_ci[1])` to R`r round(boot_ci[2])`), driven by more users starting to save. Uninstalls and complaints were slightly higher with the nudge, but not significantly; the data can't rule out up to `r sprintf("%.2f", unin$hi)` extra uninstalls per 100 users. **Recommendation:** don't roll out yet. Fix the iOS assignment bug and rerun the test; the Android results are promising but provisional. If the rerun confirms them, roll out the nudge while monitoring uninstalls.
 
-The report states the **design** (randomised, what was measured, when), the **problem found** and how it was handled, the **effect size with its interval**, the **guardrails**, and the **decision**. It doesn't lead with the p-value, and it doesn't mention the Premium segment as a finding.
+The report states the **design** (randomised, what was measured, when), the **problem found**, how it was handled and what that means for confidence in the result, the **effect size with its interval**, the **guardrails**, and the **decision**. It doesn't lead with the p-value, it doesn't mention the Premium segment as a finding, and it doesn't recommend acting on a result the team can't yet trust.
 
 ## Common mistakes
 
@@ -531,6 +557,7 @@ The report states the **design** (randomised, what was measured, when), the **pr
 | Skipping the sample ratio check | An uneven split means something other than chance chose the groups, and the comparison may be biased | Test the split first; find the cause before trusting the result [@fabijan2019] |
 | Choosing the metric after seeing the results | With several metrics, one will often look good by chance | Name one primary metric before the test |
 | Stopping when the result looks significant | Repeated looks inflate false positives far beyond 5% | Fix the sample size in advance, or use a sequential method [@johari2017] |
+| Choosing which users to analyse after seeing the data | It wasn't in the plan, so it can favour the result you hoped for | Decide exclusions in advance; if a problem forces a change, call the result provisional and confirm it with a rerun |
 | Reporting only the relative lift | "Up 34%" sounds bigger than "up 2.8 points" | Give the absolute difference, its interval, and the relative lift |
 | Reading a non-significant guardrail as "no harm" | The test may not have the power to see harm | Look at the upper end of the interval; set an acceptable limit in advance |
 | Reporting the best segment | Among several segments, one has the largest difference by chance | Test the interaction; treat segment results as ideas for the next test |

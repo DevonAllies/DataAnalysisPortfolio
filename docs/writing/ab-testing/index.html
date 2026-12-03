@@ -515,6 +515,7 @@ div.csl-indent {
 </div>
 <p>An <strong>A/B test</strong> is an experiment: people are split at random into two groups, one group sees the current version of something (A, the <strong>control</strong>) and the other sees a change (B, the <strong>treatment</strong>), and the groups are compared on an outcome decided in advance. Because the split is random, a clear difference between the groups can be put down to the change itself, not to who happened to be in each group. That’s what makes it more convincing than comparing users before and after a change.</p>
 <p>The statistics for a simple A/B test are a test most people have already met: comparing two proportions. Most of the work, and most of the mistakes, are elsewhere: checking that the split really was random, choosing what to measure, and resisting the temptation to look early or slice the results until something turns up <span class="citation" data-cites="kohavi2020">(<a href="#ref-kohavi2020" role="doc-biblioref">Kohavi, Tang and Xu, 2020</a>)</span>. This article works through all of it on one experiment.</p>
+<p>None of this is new to anyone who has worked on clinical trials. An A/B test is a <strong>randomised controlled trial</strong> run on users instead of patients, and trials have long-standing rules for the same problems: participants are allocated at random, the primary outcome is named before the trial starts, any interim looks at the data are planned in advance with rules for stopping, harms are reported alongside benefits, and the report follows a standard checklist, CONSORT <span class="citation" data-cites="schulz2010">(<a href="#ref-schulz2010" role="doc-biblioref">Schulz et al., 2010</a>)</span>. I came to A/B testing from clinical research, where I worked with data from randomised trials, and those habits carry straight over: the pre-specified primary metric (section 1), the guardrails (the equivalent of monitoring for harms), the fixed end date (section 9) and the write-up (section 10) all have a counterpart in a trial.</p>
 <div class="callout callout-style-simple callout-important callout-titled">
 <div class="callout-header d-flex align-content-center">
 <div class="callout-icon-container">
@@ -607,15 +608,16 @@ Table&nbsp;1: The metrics, chosen before the experiment started
 <p>This gives exactly equal groups, which is the usual choice when everyone is known in advance. To keep the groups balanced within a subgroup as well (half of the iOS users and half of the Android users in each group), shuffle within each subgroup, for example with <code>group_by(device)</code> and <code>mutate()</code>. That’s called <strong>stratified randomisation</strong>.</p>
 <p><strong>3. Hash the user ID.</strong> Apps usually can’t shuffle a list, because users arrive one at a time, and a user must stay in the same group every time they open the app. The usual solution is a <strong>hash</strong>: a function that scrambles text into a number that looks random but is always the same for the same text <span class="citation" data-cites="kohavi2020">(<a href="#ref-kohavi2020" role="doc-biblioref">Kohavi, Tang and Xu, 2020</a>)</span>. Here the user ID, plus the experiment’s name, is turned into a number from 0 to 99, and users below 50 go into control:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>assign_group <span class="ot">&lt;-</span> <span class="cf">function</span>(id, <span class="at">experiment =</span> <span class="st">"savings-nudge-2026"</span>) {</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>  hash <span class="ot">&lt;-</span> <span class="fu">vapply</span>(<span class="fu">paste0</span>(experiment, id), digest<span class="sc">::</span>digest, <span class="fu">character</span>(<span class="dv">1</span>),</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>                 <span class="at">algo =</span> <span class="st">"md5"</span>, <span class="at">serialize =</span> <span class="cn">FALSE</span>)</span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>  bucket <span class="ot">&lt;-</span> <span class="fu">strtoi</span>(<span class="fu">substr</span>(hash, <span class="dv">1</span>, <span class="dv">7</span>), <span class="at">base =</span> <span class="dv">16</span>) <span class="sc">%%</span> <span class="dv">100</span>   <span class="co"># a number from 0 to 99</span></span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ifelse</span>(bucket <span class="sc">&lt;</span> <span class="dv">50</span>, <span class="st">"control"</span>, <span class="st">"treatment"</span>)</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>hashed <span class="ot">&lt;-</span> <span class="fu">assign_group</span>(user_ids)</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a><span class="fu">identical</span>(hashed, <span class="fu">assign_group</span>(user_ids))   <span class="co"># the same users get the same groups every time</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Uses the digest package for the hash: install it once with install.packages("digest")</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>assign_group <span class="ot">&lt;-</span> <span class="cf">function</span>(id, <span class="at">experiment =</span> <span class="st">"savings-nudge-2026"</span>) {</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>  hash <span class="ot">&lt;-</span> <span class="fu">vapply</span>(<span class="fu">paste0</span>(experiment, id), digest<span class="sc">::</span>digest, <span class="fu">character</span>(<span class="dv">1</span>),</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a>                 <span class="at">algo =</span> <span class="st">"md5"</span>, <span class="at">serialize =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>  bucket <span class="ot">&lt;-</span> <span class="fu">strtoi</span>(<span class="fu">substr</span>(hash, <span class="dv">1</span>, <span class="dv">7</span>), <span class="at">base =</span> <span class="dv">16</span>) <span class="sc">%%</span> <span class="dv">100</span>   <span class="co"># a number from 0 to 99</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ifelse</span>(bucket <span class="sc">&lt;</span> <span class="dv">50</span>, <span class="st">"control"</span>, <span class="st">"treatment"</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>hashed <span class="ot">&lt;-</span> <span class="fu">assign_group</span>(user_ids)</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a><span class="fu">identical</span>(hashed, <span class="fu">assign_group</span>(user_ids))   <span class="co"># the same users get the same groups every time</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] TRUE</code></pre>
 </div>
@@ -672,7 +674,7 @@ Table&nbsp;2: Group sizes for the same 20,000 users under each way of assigning 
 </figure>
 </div>
 </div>
-<p>The coin toss and the hash give groups close to, but not exactly, half each; the shuffle gives exactly half. (The check in section 3 gives p = 0.07 for the hash’s split: no sign of a problem.) All three are fair. What matters is that <strong>nothing about the user</strong> decides their group, which is what section 3 checks.</p>
+<p>The coin toss and the hash give groups close to, but not exactly, half each; the shuffle gives exactly half. (Running the chi-square check from section 3 on the hash’s split, <code>chisq.test(table(hashed))</code>, gives p = 0.07: no sign of a problem.) All three are fair. What matters is that <strong>nothing about the user</strong> decides their group, which is what section 3 checks.</p>
 </section>
 </section>
 <section id="before-the-experiment-how-many-users" class="level2">
@@ -693,6 +695,12 @@ Table&nbsp;2: Group sizes for the same 20,000 users under each way of assigning 
 NOTE: same sample sizes</code></pre>
 </div>
 </div>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code: the sample size, rounded up</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>n_needed <span class="ot">&lt;-</span> <span class="fu">ceiling</span>(<span class="fu">pwr.2p.test</span>(<span class="at">h =</span> <span class="fu">ES.h</span>(<span class="fl">0.104</span>, <span class="fl">0.084</span>), <span class="at">power =</span> <span class="fl">0.80</span>)<span class="sc">$</span>n)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
 <p>About <strong>3,334 users per group</strong> gives an 80% chance of detecting a 2-point rise. The test ran until about 10,000 per group, so it has more power than that. Fixing the sample size in advance also decides <strong>when the test ends</strong>, which matters in section 9.</p>
 </section>
 <section id="check-the-data-before-looking-at-results" class="level2">
@@ -701,23 +709,23 @@ NOTE: same sample sizes</code></pre>
 <section id="duplicates-and-missing-values" class="level3">
 <h3 class="anchored" data-anchor-id="duplicates-and-missing-values">Duplicates and missing values</h3>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(raw)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(raw)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 20025</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(raw<span class="sc">$</span>user_id))   <span class="co"># users that appear more than once</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(raw<span class="sc">$</span>user_id))   <span class="co"># users that appear more than once</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 25</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(raw))           <span class="co"># rows that are exact copies</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(<span class="fu">duplicated</span>(raw))           <span class="co"># rows that are exact copies</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>[1] 25</code></pre>
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>ab <span class="ot">&lt;-</span> <span class="fu">distinct</span>(raw)</span>
-<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>ab<span class="sc">$</span>group <span class="ot">&lt;-</span> <span class="fu">factor</span>(ab<span class="sc">$</span>group, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"control"</span>, <span class="st">"treatment"</span>))</span>
-<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a><span class="fu">colSums</span>(<span class="fu">is.na</span>(ab))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>ab <span class="ot">&lt;-</span> <span class="fu">distinct</span>(raw)</span>
+<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>ab<span class="sc">$</span>group <span class="ot">&lt;-</span> <span class="fu">factor</span>(ab<span class="sc">$</span>group, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"control"</span>, <span class="st">"treatment"</span>))</span>
+<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="fu">colSums</span>(<span class="fu">is.na</span>(ab))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>                     user_id              assignment_date 
                            0                            0 
@@ -746,13 +754,13 @@ pre_period_monthly_spend_zar                     opted_in
 <h3 class="anchored" data-anchor-id="sample-ratio-mismatch">Sample ratio mismatch</h3>
 <p>Users were meant to be split 50/50. With 20,000 users, the groups won’t be exactly equal, but they should be close. A <strong>chi-square goodness-of-fit test</strong> checks whether the split is further from 50/50 than chance would explain:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(ab<span class="sc">$</span>group)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(ab<span class="sc">$</span>group)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
   control treatment 
      9642     10358 </code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="fu">chisq.test</span>(<span class="fu">table</span>(ab<span class="sc">$</span>group), <span class="at">p =</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.5</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">chisq.test</span>(<span class="fu">table</span>(ab<span class="sc">$</span>group), <span class="at">p =</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.5</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
     Chi-squared test for given probabilities
@@ -761,20 +769,26 @@ data:  table(ab$group)
 X-squared = 25.633, df = 1, p-value = 4.13e-07</code></pre>
 </div>
 </div>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code: keeping the p-value for the text</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>srm_p <span class="ot">&lt;-</span> <span class="fu">chisq.test</span>(<span class="fu">table</span>(ab<span class="sc">$</span>group), <span class="at">p =</span> <span class="fu">c</span>(<span class="fl">0.5</span>, <span class="fl">0.5</span>))<span class="sc">$</span>p.value</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
 <p>The treatment group has 716 more users than control, and a split this uneven would happen by chance less than once in a million experiments. This is a <strong>sample ratio mismatch</strong> (SRM). It’s one of the most important checks in A/B testing, because it means something other than the random split decided who ended up in each group: a bug in assignment, users dropping out of one group’s logs, or a filter applied differently to the two groups. Whatever caused it may also be connected to the outcome, so <strong>the comparison can’t be trusted until the cause is found</strong> <span class="citation" data-cites="fabijan2019 kohavi2020">(<a href="#ref-fabijan2019" role="doc-biblioref">Fabijan et al., 2019</a>; <a href="#ref-kohavi2020" role="doc-biblioref">Kohavi, Tang and Xu, 2020</a>)</span>.</p>
 <p>The first step is to find where the imbalance comes from. Splitting the check by device:</p>
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>ab <span class="sc">|&gt;</span></span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(device, group) <span class="sc">|&gt;</span></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>  tidyr<span class="sc">::</span><span class="fu">pivot_wider</span>(<span class="at">names_from =</span> group, <span class="at">values_from =</span> n) <span class="sc">|&gt;</span></span>
-<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rowwise</span>() <span class="sc">|&gt;</span></span>
-<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="st">`</span><span class="at">Share in treatment</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">pct</span>(treatment <span class="sc">/</span> (control <span class="sc">+</span> treatment)),</span>
-<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">p =</span> scales<span class="sc">::</span><span class="fu">pvalue</span>(<span class="fu">binom.test</span>(treatment, control <span class="sc">+</span> treatment)<span class="sc">$</span>p.value)) <span class="sc">|&gt;</span></span>
-<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
-<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(<span class="at">Device =</span> device, <span class="at">Control =</span> control, <span class="at">Treatment =</span> treatment) <span class="sc">|&gt;</span></span>
-<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>ab <span class="sc">|&gt;</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(device, group) <span class="sc">|&gt;</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>  tidyr<span class="sc">::</span><span class="fu">pivot_wider</span>(<span class="at">names_from =</span> group, <span class="at">values_from =</span> n) <span class="sc">|&gt;</span></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rowwise</span>() <span class="sc">|&gt;</span></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="st">`</span><span class="at">Share in treatment</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">pct</span>(treatment <span class="sc">/</span> (control <span class="sc">+</span> treatment)),</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">p =</span> scales<span class="sc">::</span><span class="fu">pvalue</span>(<span class="fu">binom.test</span>(treatment, control <span class="sc">+</span> treatment)<span class="sc">$</span>p.value)) <span class="sc">|&gt;</span></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ungroup</span>() <span class="sc">|&gt;</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">rename</span>(<span class="at">Device =</span> device, <span class="at">Control =</span> control, <span class="at">Treatment =</span> treatment) <span class="sc">|&gt;</span></span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-srm-device" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -820,15 +834,15 @@ Table&nbsp;3: Group sizes by device. Each p-value tests whether that device’s 
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>ab <span class="sc">|&gt;</span></span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(device <span class="sc">==</span> <span class="st">"iOS"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(<span class="at">Group =</span> group) <span class="sc">|&gt;</span></span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">Users =</span> <span class="fu">n</span>(),</span>
-<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Mean age</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(age), <span class="dv">1</span>),</span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Mean months as customer</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(tenure_months), <span class="dv">1</span>),</span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Median monthly spend (R)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">median</span>(pre_period_monthly_spend_zar)), <span class="at">big.mark =</span> <span class="st">","</span>),</span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Premium tier</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">pct</span>(<span class="fu">mean</span>(account_tier <span class="sc">==</span> <span class="st">"Premium"</span>))) <span class="sc">|&gt;</span></span>
-<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>ab <span class="sc">|&gt;</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(device <span class="sc">==</span> <span class="st">"iOS"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(<span class="at">Group =</span> group) <span class="sc">|&gt;</span></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">Users =</span> <span class="fu">n</span>(),</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Mean age</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(age), <span class="dv">1</span>),</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Mean months as customer</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">round</span>(<span class="fu">mean</span>(tenure_months), <span class="dv">1</span>),</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Median monthly spend (R)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">format</span>(<span class="fu">round</span>(<span class="fu">median</span>(pre_period_monthly_spend_zar)), <span class="at">big.mark =</span> <span class="st">","</span>),</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Premium tier</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">pct</span>(<span class="fu">mean</span>(account_tier <span class="sc">==</span> <span class="st">"Premium"</span>))) <span class="sc">|&gt;</span></span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-ios-balance" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -872,10 +886,25 @@ Table&nbsp;4: iOS users in each group, compared on what was measured before the 
 </figure>
 </div>
 </div>
-<p>The two iOS groups look alike (the smallest p-value comparing them is 0.22). That’s reassuring, but it only covers what was measured: the extra users could still differ in ways the data doesn’t record.</p>
-<p><strong>What to do about it.</strong> The honest options are to fix the bug and rerun the test, or to analyse the part of the data that isn’t affected and report the problem. Here, the analysis below uses <strong>Android users as the main result</strong>, because their split shows no sign of a problem, and repeats it on all users to see whether the answer changes. Quietly dropping the extra treatment users to make the groups equal isn’t an option: there’s no way to tell which users are the “extra” ones.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>android <span class="ot">&lt;-</span> <span class="fu">filter</span>(ab, device <span class="sc">==</span> <span class="st">"Android"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details class="code-fold">
+<summary>Show the code: testing the iOS groups for differences</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>ios <span class="ot">&lt;-</span> <span class="fu">filter</span>(ab, device <span class="sc">==</span> <span class="st">"iOS"</span>)</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>balance_p <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">age    =</span> <span class="fu">wilcox.test</span>(age <span class="sc">~</span> group, ios)<span class="sc">$</span>p.value,</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>               <span class="at">tenure =</span> <span class="fu">wilcox.test</span>(tenure_months <span class="sc">~</span> group, ios)<span class="sc">$</span>p.value,</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>               <span class="at">spend  =</span> <span class="fu">wilcox.test</span>(pre_period_monthly_spend_zar <span class="sc">~</span> group, ios)<span class="sc">$</span>p.value,</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>               <span class="at">tier   =</span> <span class="fu">chisq.test</span>(<span class="fu">table</span>(ios<span class="sc">$</span>account_tier, ios<span class="sc">$</span>group))<span class="sc">$</span>p.value)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<p>The two iOS groups look alike (the smallest p-value comparing them is 0.22). That’s reassuring, but it only covers what was measured: the extra users could still differ in ways the data doesn’t record.</p>
+<p><strong>What to do about it.</strong> The right fix is to find the bug, fix it and <strong>rerun the test</strong>. Until then, any result from this experiment is <strong>provisional</strong>. To see what the data suggest in the meantime, the analysis below uses <strong>Android users</strong>, whose split shows no sign of a problem, and repeats it on all users and on iOS alone to see whether the answer changes. That choice has two limitations, and both belong in the report:</p>
+<ul>
+<li><strong>It was made after seeing the data.</strong> Deciding which users to analyse once a problem has turned up is the kind of flexibility that section 1 warns against: it wasn’t in the plan. The Android result is a reasonable guess, not a confirmed finding.</li>
+<li><strong>A clean-looking split doesn’t prove Android is unaffected.</strong> The check only detects problems that change the group sizes. A bug that dropped users evenly from both groups, or changed what some users saw without changing which group they were counted in, would pass it.</li>
+</ul>
+<p>Quietly dropping the extra treatment users to make the groups equal isn’t an option either: there’s no way to tell which users are the “extra” ones.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>android <span class="ot">&lt;-</span> <span class="fu">filter</span>(ab, device <span class="sc">==</span> <span class="st">"Android"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 </section>
@@ -883,10 +912,10 @@ Table&nbsp;4: iOS users in each group, compared on what was measured before the 
 <h2 class="anchored" data-anchor-id="the-primary-metric-did-more-users-open-a-savings-pocket">4. The primary metric: did more users open a savings pocket?</h2>
 <p>The primary metric is a yes/no outcome for each user, so the comparison is between <strong>two proportions</strong>. <code>prop.test()</code> takes the number of successes and the number of users in each group:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>counts <span class="ot">&lt;-</span> android <span class="sc">|&gt;</span></span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(group) <span class="sc">|&gt;</span></span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">opted_in =</span> <span class="fu">sum</span>(opted_in), <span class="at">users =</span> <span class="fu">n</span>())</span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>counts</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>counts <span class="ot">&lt;-</span> android <span class="sc">|&gt;</span></span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(group) <span class="sc">|&gt;</span></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">opted_in =</span> <span class="fu">sum</span>(opted_in), <span class="at">users =</span> <span class="fu">n</span>())</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>counts</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 2 × 3
   group     opted_in users
@@ -894,7 +923,7 @@ Table&nbsp;4: iOS users in each group, compared on what was measured before the 
 1 control        595  7123
 2 treatment      817  7317</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a><span class="fu">prop.test</span>(<span class="at">x =</span> counts<span class="sc">$</span>opted_in, <span class="at">n =</span> counts<span class="sc">$</span>users)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">prop.test</span>(<span class="at">x =</span> counts<span class="sc">$</span>opted_in, <span class="at">n =</span> counts<span class="sc">$</span>users)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>
     2-sample test for equality of proportions with continuity correction
@@ -908,6 +937,16 @@ sample estimates:
     prop 1     prop 2 
 0.08353222 0.11165778 </code></pre>
 </div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code: the rates, difference and lift used in the text</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>primary <span class="ot">&lt;-</span> <span class="fu">prop.test</span>(<span class="at">x =</span> counts<span class="sc">$</span>opted_in, <span class="at">n =</span> counts<span class="sc">$</span>users)</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>rate_c <span class="ot">&lt;-</span> <span class="fu">unname</span>(primary<span class="sc">$</span>estimate[<span class="dv">1</span>]); rate_t <span class="ot">&lt;-</span> <span class="fu">unname</span>(primary<span class="sc">$</span>estimate[<span class="dv">2</span>])</span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>diff_pp <span class="ot">&lt;-</span> (rate_t <span class="sc">-</span> rate_c) <span class="sc">*</span> <span class="dv">100</span></span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a>ci_pp <span class="ot">&lt;-</span> <span class="sc">-</span><span class="fu">rev</span>(primary<span class="sc">$</span>conf.int) <span class="sc">*</span> <span class="dv">100</span>       <span class="co"># treatment minus control</span></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>lift <span class="ot">&lt;-</span> rate_t <span class="sc">/</span> rate_c <span class="sc">-</span> <span class="dv">1</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 </div>
 <section id="reading-the-output" class="level3">
 <h3 class="anchored" data-anchor-id="reading-the-output">Reading the output</h3>
@@ -964,20 +1003,20 @@ Table&nbsp;5: Reading prop.test() output
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>compare_rates <span class="ot">&lt;-</span> <span class="cf">function</span>(df, label) {</span>
-<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>  x <span class="ot">&lt;-</span> df <span class="sc">|&gt;</span> <span class="fu">group_by</span>(group) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">s =</span> <span class="fu">sum</span>(opted_in), <span class="at">n =</span> <span class="fu">n</span>())</span>
-<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>  t <span class="ot">&lt;-</span> <span class="fu">prop.test</span>(x<span class="sc">$</span>s, x<span class="sc">$</span>n)</span>
-<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">Users =</span> label, <span class="at">n =</span> <span class="fu">format</span>(<span class="fu">nrow</span>(df), <span class="at">big.mark =</span> <span class="st">","</span>),</span>
-<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">Control =</span> <span class="fu">pct</span>(t<span class="sc">$</span>estimate[<span class="dv">1</span>]), <span class="at">Treatment =</span> <span class="fu">pct</span>(t<span class="sc">$</span>estimate[<span class="dv">2</span>]),</span>
-<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a>         <span class="st">`</span><span class="at">Difference (points)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.1f (%.1f to %.1f)"</span>,</span>
-<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>                                         (t<span class="sc">$</span>estimate[<span class="dv">2</span>] <span class="sc">-</span> t<span class="sc">$</span>estimate[<span class="dv">1</span>]) <span class="sc">*</span> <span class="dv">100</span>,</span>
-<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>                                         <span class="sc">-</span>t<span class="sc">$</span>conf.int[<span class="dv">2</span>] <span class="sc">*</span> <span class="dv">100</span>, <span class="sc">-</span>t<span class="sc">$</span>conf.int[<span class="dv">1</span>] <span class="sc">*</span> <span class="dv">100</span>),</span>
-<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>         <span class="at">p =</span> scales<span class="sc">::</span><span class="fu">pvalue</span>(t<span class="sc">$</span>p.value))</span>
-<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(<span class="fu">compare_rates</span>(android, <span class="st">"Android (main analysis)"</span>),</span>
-<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>          <span class="fu">compare_rates</span>(ab, <span class="st">"All users"</span>),</span>
-<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>          <span class="fu">compare_rates</span>(ios, <span class="st">"iOS only"</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>compare_rates <span class="ot">&lt;-</span> <span class="cf">function</span>(df, label) {</span>
+<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>  x <span class="ot">&lt;-</span> df <span class="sc">|&gt;</span> <span class="fu">group_by</span>(group) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">s =</span> <span class="fu">sum</span>(opted_in), <span class="at">n =</span> <span class="fu">n</span>())</span>
+<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>  t <span class="ot">&lt;-</span> <span class="fu">prop.test</span>(x<span class="sc">$</span>s, x<span class="sc">$</span>n)</span>
+<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">tibble</span>(<span class="at">Users =</span> label, <span class="at">n =</span> <span class="fu">format</span>(<span class="fu">nrow</span>(df), <span class="at">big.mark =</span> <span class="st">","</span>),</span>
+<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">Control =</span> <span class="fu">pct</span>(t<span class="sc">$</span>estimate[<span class="dv">1</span>]), <span class="at">Treatment =</span> <span class="fu">pct</span>(t<span class="sc">$</span>estimate[<span class="dv">2</span>]),</span>
+<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>         <span class="st">`</span><span class="at">Difference (points)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.1f (%.1f to %.1f)"</span>,</span>
+<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>                                         (t<span class="sc">$</span>estimate[<span class="dv">2</span>] <span class="sc">-</span> t<span class="sc">$</span>estimate[<span class="dv">1</span>]) <span class="sc">*</span> <span class="dv">100</span>,</span>
+<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a>                                         <span class="sc">-</span>t<span class="sc">$</span>conf.int[<span class="dv">2</span>] <span class="sc">*</span> <span class="dv">100</span>, <span class="sc">-</span>t<span class="sc">$</span>conf.int[<span class="dv">1</span>] <span class="sc">*</span> <span class="dv">100</span>),</span>
+<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>         <span class="at">p =</span> scales<span class="sc">::</span><span class="fu">pvalue</span>(t<span class="sc">$</span>p.value))</span>
+<span id="cb34-10"><a href="#cb34-10" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb34-11"><a href="#cb34-11" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(<span class="fu">compare_rates</span>(android, <span class="st">"Android (main analysis)"</span>),</span>
+<span id="cb34-12"><a href="#cb34-12" aria-hidden="true" tabindex="-1"></a>          <span class="fu">compare_rates</span>(ab, <span class="st">"All users"</span>),</span>
+<span id="cb34-13"><a href="#cb34-13" aria-hidden="true" tabindex="-1"></a>          <span class="fu">compare_rates</span>(ios, <span class="st">"iOS only"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb34-14"><a href="#cb34-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-sensitivity" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1029,22 +1068,36 @@ Table&nbsp;6: The primary result in Android users (the main analysis), all users
 </figure>
 </div>
 </div>
-<p>The estimate is about the same whichever users are included, and the iOS-only result (with a wider interval, because there are fewer iOS users) points the same way. So the sample ratio mismatch doesn’t seem to have changed the answer here. It still belongs in the report, and the iOS assignment still needs fixing before the next experiment.</p>
+<p>The estimate is about the same whichever users are included, and the iOS-only result (with a wider interval, because there are fewer iOS users) points the same way. That’s encouraging: whatever caused the mismatch hasn’t obviously changed the answer. But consistent results can’t rule out a problem that affects every device, so the result stays provisional until the test is rerun with the iOS bug fixed.</p>
 </section>
 </section>
 <section id="guardrails-did-the-nudge-do-harm" class="level2">
 <h2 class="anchored" data-anchor-id="guardrails-did-the-nudge-do-harm">5. Guardrails: did the nudge do harm?</h2>
 <div class="cell">
 <details class="code-fold">
+<summary>Show the code: two-proportion and Fisher tests for each guardrail</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>guard <span class="ot">&lt;-</span> <span class="cf">function</span>(var) {</span>
+<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>  x <span class="ot">&lt;-</span> android <span class="sc">|&gt;</span> <span class="fu">group_by</span>(group) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">s =</span> <span class="fu">sum</span>(.data[[var]]), <span class="at">n =</span> <span class="fu">n</span>())</span>
+<span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>  t <span class="ot">&lt;-</span> <span class="fu">prop.test</span>(x<span class="sc">$</span>s, x<span class="sc">$</span>n)</span>
+<span id="cb35-4"><a href="#cb35-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">list</span>(<span class="at">c =</span> x<span class="sc">$</span>s[<span class="dv">1</span>] <span class="sc">/</span> x<span class="sc">$</span>n[<span class="dv">1</span>], <span class="at">t =</span> x<span class="sc">$</span>s[<span class="dv">2</span>] <span class="sc">/</span> x<span class="sc">$</span>n[<span class="dv">2</span>], <span class="at">s =</span> x<span class="sc">$</span>s,</span>
+<span id="cb35-5"><a href="#cb35-5" aria-hidden="true" tabindex="-1"></a>       <span class="at">lo =</span> <span class="sc">-</span>t<span class="sc">$</span>conf.int[<span class="dv">2</span>] <span class="sc">*</span> <span class="dv">100</span>, <span class="at">hi =</span> <span class="sc">-</span>t<span class="sc">$</span>conf.int[<span class="dv">1</span>] <span class="sc">*</span> <span class="dv">100</span>, <span class="at">p =</span> t<span class="sc">$</span>p.value,</span>
+<span id="cb35-6"><a href="#cb35-6" aria-hidden="true" tabindex="-1"></a>       <span class="at">fisher_p =</span> <span class="fu">fisher.test</span>(<span class="fu">matrix</span>(<span class="fu">c</span>(x<span class="sc">$</span>s, x<span class="sc">$</span>n <span class="sc">-</span> x<span class="sc">$</span>s), <span class="dv">2</span>))<span class="sc">$</span>p.value)</span>
+<span id="cb35-7"><a href="#cb35-7" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a>unin <span class="ot">&lt;-</span> <span class="fu">guard</span>(<span class="st">"uninstalled_30d"</span>)</span>
+<span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>comp <span class="ot">&lt;-</span> <span class="fu">guard</span>(<span class="st">"complaint_logged"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
+<div class="cell">
+<details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">Metric =</span> <span class="fu">c</span>(<span class="st">"Uninstalled the app"</span>, <span class="st">"Logged a complaint"</span>),</span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>       <span class="at">Control =</span> <span class="fu">pct</span>(<span class="fu">c</span>(unin<span class="sc">$</span>c, comp<span class="sc">$</span>c), <span class="fl">0.01</span>),</span>
-<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>       <span class="at">Treatment =</span> <span class="fu">pct</span>(<span class="fu">c</span>(unin<span class="sc">$</span>t, comp<span class="sc">$</span>t), <span class="fl">0.01</span>),</span>
-<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>       <span class="st">`</span><span class="at">Difference (points)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f (%.2f to %.2f)"</span>,</span>
-<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>                                       <span class="fu">c</span>(unin<span class="sc">$</span>t <span class="sc">-</span> unin<span class="sc">$</span>c, comp<span class="sc">$</span>t <span class="sc">-</span> comp<span class="sc">$</span>c) <span class="sc">*</span> <span class="dv">100</span>,</span>
-<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>                                       <span class="fu">c</span>(unin<span class="sc">$</span>lo, comp<span class="sc">$</span>lo), <span class="fu">c</span>(unin<span class="sc">$</span>hi, comp<span class="sc">$</span>hi)),</span>
-<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>       <span class="at">p =</span> scales<span class="sc">::</span><span class="fu">pvalue</span>(<span class="fu">c</span>(unin<span class="sc">$</span>p, comp<span class="sc">$</span>p))) <span class="sc">|&gt;</span></span>
-<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">tibble</span>(<span class="at">Metric =</span> <span class="fu">c</span>(<span class="st">"Uninstalled the app"</span>, <span class="st">"Logged a complaint"</span>),</span>
+<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a>       <span class="at">Control =</span> <span class="fu">pct</span>(<span class="fu">c</span>(unin<span class="sc">$</span>c, comp<span class="sc">$</span>c), <span class="fl">0.01</span>),</span>
+<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>       <span class="at">Treatment =</span> <span class="fu">pct</span>(<span class="fu">c</span>(unin<span class="sc">$</span>t, comp<span class="sc">$</span>t), <span class="fl">0.01</span>),</span>
+<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>       <span class="st">`</span><span class="at">Difference (points)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f (%.2f to %.2f)"</span>,</span>
+<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>                                       <span class="fu">c</span>(unin<span class="sc">$</span>t <span class="sc">-</span> unin<span class="sc">$</span>c, comp<span class="sc">$</span>t <span class="sc">-</span> comp<span class="sc">$</span>c) <span class="sc">*</span> <span class="dv">100</span>,</span>
+<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>                                       <span class="fu">c</span>(unin<span class="sc">$</span>lo, comp<span class="sc">$</span>lo), <span class="fu">c</span>(unin<span class="sc">$</span>hi, comp<span class="sc">$</span>hi)),</span>
+<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>       <span class="at">p =</span> scales<span class="sc">::</span><span class="fu">pvalue</span>(<span class="fu">c</span>(unin<span class="sc">$</span>p, comp<span class="sc">$</span>p))) <span class="sc">|&gt;</span></span>
+<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-guardrails" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1086,7 +1139,32 @@ Table&nbsp;7: Guardrail metrics in Android users. Differences are treatment minu
 </div>
 </div>
 <p>Both guardrails are a little higher with the nudge, and neither difference is significant. That <strong>doesn’t</strong> mean the nudge is harmless. A non-significant result means the data can’t tell; the confidence interval shows how much harm the data can’t rule out. For uninstalls, the interval runs up to about <strong>0.79 percentage points</strong>: the nudge might cost up to that many extra uninstalls for every 100 users. Whether that’s acceptable is a business decision, best made <strong>before</strong> the test, by setting the largest increase the team would accept and checking that the interval stays below it.</p>
-<p>Complaints are rare (29 and 39 in the two groups). With counts this small, Fisher’s exact test is the safer choice; it gives p = 0.28, telling the same story.</p>
+<p>Complaints are rare (29 and 39 in the two groups). With counts this small, <strong>Fisher’s exact test</strong> is the safer choice, because it doesn’t rely on the large-sample approximation that <code>prop.test()</code> uses:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>complaints <span class="ot">&lt;-</span> <span class="fu">table</span>(android<span class="sc">$</span>group, android<span class="sc">$</span>complaint_logged)</span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>complaints</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>           
+               0    1
+  control   7094   29
+  treatment 7278   39</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">fisher.test</span>(complaints)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Fisher's Exact Test for Count Data
+
+data:  complaints
+p-value = 0.2768
+alternative hypothesis: true odds ratio is not equal to 1
+95 percent confidence interval:
+ 0.7890368 2.2004991
+sample estimates:
+odds ratio 
+    1.3108 </code></pre>
+</div>
+</div>
+<p>It gives p = 0.28, telling the same story.</p>
 </section>
 <section id="a-skewed-outcome-rand-saved" class="level2">
 <h2 class="anchored" data-anchor-id="a-skewed-outcome-rand-saved">6. A skewed outcome: rand saved</h2>
@@ -1094,14 +1172,14 @@ Table&nbsp;7: Guardrail metrics in Android users. Differences are treatment minu
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a>android <span class="sc">|&gt;</span></span>
-<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(opted_in <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
-<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(amount_saved_30d_zar, <span class="at">fill =</span> group)) <span class="sc">+</span></span>
-<span id="cb32-4"><a href="#cb32-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">bins =</span> <span class="dv">40</span>, <span class="at">position =</span> <span class="st">"identity"</span>, <span class="at">alpha =</span> <span class="fl">0.55</span>) <span class="sc">+</span></span>
-<span id="cb32-5"><a href="#cb32-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_log10</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_comma</span>(<span class="at">prefix =</span> <span class="st">"R"</span>)) <span class="sc">+</span></span>
-<span id="cb32-6"><a href="#cb32-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="at">control =</span> <span class="st">"#0F4C5C"</span>, <span class="at">treatment =</span> <span class="st">"#E36414"</span>)) <span class="sc">+</span></span>
-<span id="cb32-7"><a href="#cb32-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Rand saved in 30 days (log scale)"</span>, <span class="at">y =</span> <span class="st">"Users"</span>, <span class="at">fill =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb32-8"><a href="#cb32-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">11</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>android <span class="sc">|&gt;</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(opted_in <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(amount_saved_30d_zar, <span class="at">fill =</span> group)) <span class="sc">+</span></span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">bins =</span> <span class="dv">40</span>, <span class="at">position =</span> <span class="st">"identity"</span>, <span class="at">alpha =</span> <span class="fl">0.55</span>) <span class="sc">+</span></span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_x_log10</span>(<span class="at">labels =</span> scales<span class="sc">::</span><span class="fu">label_comma</span>(<span class="at">prefix =</span> <span class="st">"R"</span>)) <span class="sc">+</span></span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="at">control =</span> <span class="st">"#0F4C5C"</span>, <span class="at">treatment =</span> <span class="st">"#E36414"</span>)) <span class="sc">+</span></span>
+<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Rand saved in 30 days (log scale)"</span>, <span class="at">y =</span> <span class="st">"Users"</span>, <span class="at">fill =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">11</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-saved" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1118,17 +1196,43 @@ Figure&nbsp;1: Rand saved in 30 days by Android users who opened a savings pocke
 </div>
 <p>The useful summary for the business is the <strong>mean saved per user, counting the zeros</strong>: multiplied by the number of users, it gives the total saved. A t-test compares means, and with thousands of users per group, the mean is close to normally distributed even when the data aren’t, so a Welch t-test is reasonable. The <strong>bootstrap</strong> <span class="citation" data-cites="efron1993">(<a href="#ref-efron1993" role="doc-biblioref">Efron and Tibshirani, 1993</a>)</span> checks it without that assumption: resample users with replacement many times, recalculate the difference each time, and take the middle 95% of the results as the interval.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2027</span>)</span>
-<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>saved_c <span class="ot">&lt;-</span> android<span class="sc">$</span>amount_saved_30d_zar[android<span class="sc">$</span>group <span class="sc">==</span> <span class="st">"control"</span>]</span>
-<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>saved_t <span class="ot">&lt;-</span> android<span class="sc">$</span>amount_saved_30d_zar[android<span class="sc">$</span>group <span class="sc">==</span> <span class="st">"treatment"</span>]</span>
-<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>boot_diff <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">4000</span>, <span class="fu">mean</span>(<span class="fu">sample</span>(saved_t, <span class="at">replace =</span> <span class="cn">TRUE</span>)) <span class="sc">-</span></span>
-<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a>                             <span class="fu">mean</span>(<span class="fu">sample</span>(saved_c, <span class="at">replace =</span> <span class="cn">TRUE</span>)))</span>
-<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a><span class="fu">quantile</span>(boot_diff, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2027</span>)</span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a>saved_c <span class="ot">&lt;-</span> android<span class="sc">$</span>amount_saved_30d_zar[android<span class="sc">$</span>group <span class="sc">==</span> <span class="st">"control"</span>]</span>
+<span id="cb42-3"><a href="#cb42-3" aria-hidden="true" tabindex="-1"></a>saved_t <span class="ot">&lt;-</span> android<span class="sc">$</span>amount_saved_30d_zar[android<span class="sc">$</span>group <span class="sc">==</span> <span class="st">"treatment"</span>]</span>
+<span id="cb42-4"><a href="#cb42-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb42-5"><a href="#cb42-5" aria-hidden="true" tabindex="-1"></a>boot_diff <span class="ot">&lt;-</span> <span class="fu">replicate</span>(<span class="dv">4000</span>, <span class="fu">mean</span>(<span class="fu">sample</span>(saved_t, <span class="at">replace =</span> <span class="cn">TRUE</span>)) <span class="sc">-</span></span>
+<span id="cb42-6"><a href="#cb42-6" aria-hidden="true" tabindex="-1"></a>                             <span class="fu">mean</span>(<span class="fu">sample</span>(saved_c, <span class="at">replace =</span> <span class="cn">TRUE</span>)))</span>
+<span id="cb42-7"><a href="#cb42-7" aria-hidden="true" tabindex="-1"></a><span class="fu">quantile</span>(boot_diff, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>     2.5%     97.5% 
  6.570034 24.363520 </code></pre>
 </div>
+</div>
+<p>The Welch t-test on the same data:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">t.test</span>(saved_t, saved_c)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+    Welch Two Sample t-test
+
+data:  saved_t and saved_c
+t = 3.5362, df = 14208, p-value = 0.0004073
+alternative hypothesis: true difference in means is not equal to 0
+95 percent confidence interval:
+  7.01325 24.45815
+sample estimates:
+mean of x mean of y 
+ 58.66366  42.92795 </code></pre>
+</div>
+</div>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code: the Welch t-test, bootstrap interval and medians used below</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>welch <span class="ot">&lt;-</span> <span class="fu">t.test</span>(saved_t, saved_c)</span>
+<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>boot_ci <span class="ot">&lt;-</span> <span class="fu">quantile</span>(boot_diff, <span class="fu">c</span>(<span class="fl">0.025</span>, <span class="fl">0.975</span>))</span>
+<span id="cb46-3"><a href="#cb46-3" aria-hidden="true" tabindex="-1"></a>median_savers <span class="ot">&lt;-</span> <span class="fu">tapply</span>(android<span class="sc">$</span>amount_saved_30d_zar[android<span class="sc">$</span>opted_in <span class="sc">==</span> <span class="dv">1</span>],</span>
+<span id="cb46-4"><a href="#cb46-4" aria-hidden="true" tabindex="-1"></a>                        android<span class="sc">$</span>group[android<span class="sc">$</span>opted_in <span class="sc">==</span> <span class="dv">1</span>], median)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
 </div>
 <div id="tbl-saved" class="quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1167,20 +1271,20 @@ Table&nbsp;8: Mean rand saved per user in 30 days, treatment minus control (Andr
 <h2 class="anchored" data-anchor-id="using-data-from-before-the-experiment">7. Using data from before the experiment</h2>
 <p>Users differ a lot in how much they save, and that variation makes the confidence interval wide. Some of it is predictable from what happened <strong>before</strong> the test: here, people who spent more in the month before tended to save more. Adjusting for a pre-experiment measurement removes that predictable variation and narrows the interval without biasing the estimate, because the measurement can’t have been affected by the treatment. In online experiments this is known as <strong>CUPED</strong> <span class="citation" data-cites="deng2013">(<a href="#ref-deng2013" role="doc-biblioref">Deng et al., 2013</a>)</span>; it’s the same idea as adjusting for a baseline value in a regression (ANCOVA).</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>plain    <span class="ot">&lt;-</span> <span class="fu">lm</span>(amount_saved_30d_zar <span class="sc">~</span> group, <span class="at">data =</span> android)</span>
-<span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a>adjusted <span class="ot">&lt;-</span> <span class="fu">lm</span>(amount_saved_30d_zar <span class="sc">~</span> group <span class="sc">+</span> pre_period_monthly_spend_zar, <span class="at">data =</span> android)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>plain    <span class="ot">&lt;-</span> <span class="fu">lm</span>(amount_saved_30d_zar <span class="sc">~</span> group, <span class="at">data =</span> android)</span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>adjusted <span class="ot">&lt;-</span> <span class="fu">lm</span>(amount_saved_30d_zar <span class="sc">~</span> group <span class="sc">+</span> pre_period_monthly_spend_zar, <span class="at">data =</span> android)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a>cuped_rho <span class="ot">&lt;-</span> <span class="fu">cor</span>(android<span class="sc">$</span>pre_period_monthly_spend_zar, android<span class="sc">$</span>amount_saved_30d_zar)</span>
-<span id="cb36-2"><a href="#cb36-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(broom<span class="sc">::</span><span class="fu">tidy</span>(plain, <span class="at">conf.int =</span> <span class="cn">TRUE</span>)[<span class="dv">2</span>, ] <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">Model =</span> <span class="st">"Group only"</span>),</span>
-<span id="cb36-3"><a href="#cb36-3" aria-hidden="true" tabindex="-1"></a>          broom<span class="sc">::</span><span class="fu">tidy</span>(adjusted, <span class="at">conf.int =</span> <span class="cn">TRUE</span>)[<span class="dv">2</span>, ] <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">Model =</span> <span class="st">"Group + spending before the test"</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb36-4"><a href="#cb36-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(Model,</span>
-<span id="cb36-5"><a href="#cb36-5" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Effect (R)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f"</span>, estimate),</span>
-<span id="cb36-6"><a href="#cb36-6" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Standard error</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f"</span>, std.error),</span>
-<span id="cb36-7"><a href="#cb36-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">95% CI (R)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f to %.2f"</span>, conf.low, conf.high)) <span class="sc">|&gt;</span></span>
-<span id="cb36-8"><a href="#cb36-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a>cuped_rho <span class="ot">&lt;-</span> <span class="fu">cor</span>(android<span class="sc">$</span>pre_period_monthly_spend_zar, android<span class="sc">$</span>amount_saved_30d_zar)</span>
+<span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a><span class="fu">bind_rows</span>(broom<span class="sc">::</span><span class="fu">tidy</span>(plain, <span class="at">conf.int =</span> <span class="cn">TRUE</span>)[<span class="dv">2</span>, ] <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">Model =</span> <span class="st">"Group only"</span>),</span>
+<span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>          broom<span class="sc">::</span><span class="fu">tidy</span>(adjusted, <span class="at">conf.int =</span> <span class="cn">TRUE</span>)[<span class="dv">2</span>, ] <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">Model =</span> <span class="st">"Group + spending before the test"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb48-4"><a href="#cb48-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(Model,</span>
+<span id="cb48-5"><a href="#cb48-5" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Effect (R)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f"</span>, estimate),</span>
+<span id="cb48-6"><a href="#cb48-6" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Standard error</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f"</span>, std.error),</span>
+<span id="cb48-7"><a href="#cb48-7" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">95% CI (R)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.2f to %.2f"</span>, conf.low, conf.high)) <span class="sc">|&gt;</span></span>
+<span id="cb48-8"><a href="#cb48-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-cuped" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1226,15 +1330,15 @@ Table&nbsp;9: The treatment effect on rand saved per user, with and without adju
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>android <span class="sc">|&gt;</span></span>
-<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(account_tier, group) <span class="sc">|&gt;</span></span>
-<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">rate =</span> <span class="fu">mean</span>(opted_in), <span class="at">n =</span> <span class="fu">n</span>(), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>  tidyr<span class="sc">::</span><span class="fu">pivot_wider</span>(<span class="at">names_from =</span> group, <span class="at">values_from =</span> <span class="fu">c</span>(rate, n)) <span class="sc">|&gt;</span></span>
-<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="st">`</span><span class="at">Account tier</span><span class="st">`</span> <span class="ot">=</span> account_tier,</span>
-<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>            <span class="at">Users =</span> <span class="fu">format</span>(n_control <span class="sc">+</span> n_treatment, <span class="at">big.mark =</span> <span class="st">","</span>),</span>
-<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">Control =</span> <span class="fu">pct</span>(rate_control), <span class="at">Treatment =</span> <span class="fu">pct</span>(rate_treatment),</span>
-<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Difference (points)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.1f"</span>, (rate_treatment <span class="sc">-</span> rate_control) <span class="sc">*</span> <span class="dv">100</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>android <span class="sc">|&gt;</span></span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(account_tier, group) <span class="sc">|&gt;</span></span>
+<span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">rate =</span> <span class="fu">mean</span>(opted_in), <span class="at">n =</span> <span class="fu">n</span>(), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb49-4"><a href="#cb49-4" aria-hidden="true" tabindex="-1"></a>  tidyr<span class="sc">::</span><span class="fu">pivot_wider</span>(<span class="at">names_from =</span> group, <span class="at">values_from =</span> <span class="fu">c</span>(rate, n)) <span class="sc">|&gt;</span></span>
+<span id="cb49-5"><a href="#cb49-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">transmute</span>(<span class="st">`</span><span class="at">Account tier</span><span class="st">`</span> <span class="ot">=</span> account_tier,</span>
+<span id="cb49-6"><a href="#cb49-6" aria-hidden="true" tabindex="-1"></a>            <span class="at">Users =</span> <span class="fu">format</span>(n_control <span class="sc">+</span> n_treatment, <span class="at">big.mark =</span> <span class="st">","</span>),</span>
+<span id="cb49-7"><a href="#cb49-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">Control =</span> <span class="fu">pct</span>(rate_control), <span class="at">Treatment =</span> <span class="fu">pct</span>(rate_treatment),</span>
+<span id="cb49-8"><a href="#cb49-8" aria-hidden="true" tabindex="-1"></a>            <span class="st">`</span><span class="at">Difference (points)</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">sprintf</span>(<span class="st">"%.1f"</span>, (rate_treatment <span class="sc">-</span> rate_control) <span class="sc">*</span> <span class="dv">100</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb49-9"><a href="#cb49-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">show_table</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div id="tbl-segments" class="cell quarto-float quarto-figure quarto-figure-center anchored">
 <figure class="quarto-float quarto-float-tbl figure">
@@ -1284,9 +1388,9 @@ Table&nbsp;10: Opt-in by account tier and group (Android users). Differences are
 </div>
 <p>Premium users seem to respond most. It’s tempting to report “the nudge works best for Premium customers”, but each segment is a smaller sample, and with several segments, one of them will have the largest difference just by chance. The right question is whether the effect <strong>differs</strong> between tiers more than chance would explain. A logistic regression with an <strong>interaction</strong> between group and tier answers that:</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>no_interaction <span class="ot">&lt;-</span> <span class="fu">glm</span>(opted_in <span class="sc">~</span> group <span class="sc">+</span> account_tier, <span class="at">family =</span> binomial, <span class="at">data =</span> android)</span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a>interaction    <span class="ot">&lt;-</span> <span class="fu">glm</span>(opted_in <span class="sc">~</span> group <span class="sc">*</span> account_tier, <span class="at">family =</span> binomial, <span class="at">data =</span> android)</span>
-<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a><span class="fu">anova</span>(no_interaction, interaction, <span class="at">test =</span> <span class="st">"Chisq"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>no_interaction <span class="ot">&lt;-</span> <span class="fu">glm</span>(opted_in <span class="sc">~</span> group <span class="sc">+</span> account_tier, <span class="at">family =</span> binomial, <span class="at">data =</span> android)</span>
+<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>interaction    <span class="ot">&lt;-</span> <span class="fu">glm</span>(opted_in <span class="sc">~</span> group <span class="sc">*</span> account_tier, <span class="at">family =</span> binomial, <span class="at">data =</span> android)</span>
+<span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a><span class="fu">anova</span>(no_interaction, interaction, <span class="at">test =</span> <span class="st">"Chisq"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Analysis of Deviance Table
 
@@ -1297,6 +1401,12 @@ Model 2: opted_in ~ group * account_tier
 2     14434     9197.7  2   1.3518   0.5087</code></pre>
 </div>
 </div>
+<div class="cell">
+<details class="code-fold">
+<summary>Show the code: keeping the interaction p-value for the text</summary>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a>int_p <span class="ot">&lt;-</span> <span class="fu">anova</span>(no_interaction, interaction, <span class="at">test =</span> <span class="st">"Chisq"</span>)<span class="sc">$</span><span class="st">`</span><span class="at">Pr(&gt;Chi)</span><span class="st">`</span>[<span class="dv">2</span>]</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+</div>
 <p>The interaction isn’t significant (p = 0.51): the data give no good evidence that the nudge works differently by tier. The Premium difference is consistent with the same effect everywhere plus noise. If a segment really matters for a decision, name it <strong>before</strong> the test and power the test for it. Segment results found afterwards are ideas for the next experiment, not findings <span class="citation" data-cites="kohavi2020">(<a href="#ref-kohavi2020" role="doc-biblioref">Kohavi, Tang and Xu, 2020</a>)</span>.</p>
 </section>
 <section id="peeking-why-the-end-date-is-fixed" class="level2">
@@ -1306,38 +1416,38 @@ Model 2: opted_in ~ group * account_tier
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code: simulating 2,000 experiments with no real effect</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>n_sims <span class="ot">&lt;-</span> <span class="dv">2000</span>; n_days <span class="ot">&lt;-</span> <span class="dv">28</span>; per_arm_per_day <span class="ot">&lt;-</span> <span class="dv">357</span>; rate <span class="ot">&lt;-</span> <span class="fl">0.084</span></span>
-<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Cumulative successes in each group, one row per simulated experiment</span></span>
-<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>succ_c <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">apply</span>(<span class="fu">matrix</span>(<span class="fu">rbinom</span>(n_sims <span class="sc">*</span> n_days, per_arm_per_day, rate), n_sims), <span class="dv">1</span>, cumsum))</span>
-<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>succ_t <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">apply</span>(<span class="fu">matrix</span>(<span class="fu">rbinom</span>(n_sims <span class="sc">*</span> n_days, per_arm_per_day, rate), n_sims), <span class="dv">1</span>, cumsum))</span>
-<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>n_arm  <span class="ot">&lt;-</span> <span class="fu">matrix</span>(per_arm_per_day <span class="sc">*</span> <span class="fu">seq_len</span>(n_days), n_sims, n_days, <span class="at">byrow =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Two-proportion z-test on each day's running totals</span></span>
-<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>pooled <span class="ot">&lt;-</span> (succ_c <span class="sc">+</span> succ_t) <span class="sc">/</span> (<span class="dv">2</span> <span class="sc">*</span> n_arm)</span>
-<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> (succ_t <span class="sc">-</span> succ_c) <span class="sc">/</span> n_arm <span class="sc">/</span> <span class="fu">sqrt</span>(pooled <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> pooled) <span class="sc">*</span> <span class="dv">2</span> <span class="sc">/</span> n_arm)</span>
-<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>significant <span class="ot">&lt;-</span> <span class="fu">abs</span>(z) <span class="sc">&gt;</span> <span class="fu">qnorm</span>(<span class="fl">0.975</span>)</span>
-<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>ever_significant <span class="ot">&lt;-</span> <span class="fu">apply</span>(significant, <span class="dv">1</span>, cumsum) <span class="sc">&gt;</span> <span class="dv">0</span>     <span class="co"># days x simulations</span></span>
-<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>peeking <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">day =</span> <span class="fu">seq_len</span>(n_days),</span>
-<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>                  <span class="st">`</span><span class="at">Stop at the first significant day</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">rowMeans</span>(ever_significant),</span>
-<span id="cb40-17"><a href="#cb40-17" aria-hidden="true" tabindex="-1"></a>                  <span class="st">`</span><span class="at">Test once at the planned end</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(significant[, n_days]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">2026</span>)</span>
+<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>n_sims <span class="ot">&lt;-</span> <span class="dv">2000</span>; n_days <span class="ot">&lt;-</span> <span class="dv">28</span>; per_arm_per_day <span class="ot">&lt;-</span> <span class="dv">357</span>; rate <span class="ot">&lt;-</span> <span class="fl">0.084</span></span>
+<span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb53-4"><a href="#cb53-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Cumulative successes in each group, one row per simulated experiment</span></span>
+<span id="cb53-5"><a href="#cb53-5" aria-hidden="true" tabindex="-1"></a>succ_c <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">apply</span>(<span class="fu">matrix</span>(<span class="fu">rbinom</span>(n_sims <span class="sc">*</span> n_days, per_arm_per_day, rate), n_sims), <span class="dv">1</span>, cumsum))</span>
+<span id="cb53-6"><a href="#cb53-6" aria-hidden="true" tabindex="-1"></a>succ_t <span class="ot">&lt;-</span> <span class="fu">t</span>(<span class="fu">apply</span>(<span class="fu">matrix</span>(<span class="fu">rbinom</span>(n_sims <span class="sc">*</span> n_days, per_arm_per_day, rate), n_sims), <span class="dv">1</span>, cumsum))</span>
+<span id="cb53-7"><a href="#cb53-7" aria-hidden="true" tabindex="-1"></a>n_arm  <span class="ot">&lt;-</span> <span class="fu">matrix</span>(per_arm_per_day <span class="sc">*</span> <span class="fu">seq_len</span>(n_days), n_sims, n_days, <span class="at">byrow =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb53-8"><a href="#cb53-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb53-9"><a href="#cb53-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Two-proportion z-test on each day's running totals</span></span>
+<span id="cb53-10"><a href="#cb53-10" aria-hidden="true" tabindex="-1"></a>pooled <span class="ot">&lt;-</span> (succ_c <span class="sc">+</span> succ_t) <span class="sc">/</span> (<span class="dv">2</span> <span class="sc">*</span> n_arm)</span>
+<span id="cb53-11"><a href="#cb53-11" aria-hidden="true" tabindex="-1"></a>z <span class="ot">&lt;-</span> (succ_t <span class="sc">-</span> succ_c) <span class="sc">/</span> n_arm <span class="sc">/</span> <span class="fu">sqrt</span>(pooled <span class="sc">*</span> (<span class="dv">1</span> <span class="sc">-</span> pooled) <span class="sc">*</span> <span class="dv">2</span> <span class="sc">/</span> n_arm)</span>
+<span id="cb53-12"><a href="#cb53-12" aria-hidden="true" tabindex="-1"></a>significant <span class="ot">&lt;-</span> <span class="fu">abs</span>(z) <span class="sc">&gt;</span> <span class="fu">qnorm</span>(<span class="fl">0.975</span>)</span>
+<span id="cb53-13"><a href="#cb53-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb53-14"><a href="#cb53-14" aria-hidden="true" tabindex="-1"></a>ever_significant <span class="ot">&lt;-</span> <span class="fu">apply</span>(significant, <span class="dv">1</span>, cumsum) <span class="sc">&gt;</span> <span class="dv">0</span>     <span class="co"># days x simulations</span></span>
+<span id="cb53-15"><a href="#cb53-15" aria-hidden="true" tabindex="-1"></a>peeking <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">day =</span> <span class="fu">seq_len</span>(n_days),</span>
+<span id="cb53-16"><a href="#cb53-16" aria-hidden="true" tabindex="-1"></a>                  <span class="st">`</span><span class="at">Stop at the first significant day</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">rowMeans</span>(ever_significant),</span>
+<span id="cb53-17"><a href="#cb53-17" aria-hidden="true" tabindex="-1"></a>                  <span class="st">`</span><span class="at">Test once at the planned end</span><span class="st">`</span> <span class="ot">=</span> <span class="fu">mean</span>(significant[, n_days]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
 <details class="code-fold">
 <summary>Show the code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a>peeking <span class="sc">|&gt;</span></span>
-<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>  tidyr<span class="sc">::</span><span class="fu">pivot_longer</span>(<span class="sc">-</span>day, <span class="at">names_to =</span> <span class="st">"approach"</span>, <span class="at">values_to =</span> <span class="st">"rate"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(day, rate, <span class="at">colour =</span> approach)) <span class="sc">+</span></span>
-<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
-<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="fl">0.05</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>) <span class="sc">+</span></span>
-<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span>percent, <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="cn">NA</span>)) <span class="sc">+</span></span>
-<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"#E36414"</span>, <span class="st">"#0F4C5C"</span>)) <span class="sc">+</span></span>
-<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Day of the experiment"</span>, <span class="at">y =</span> <span class="st">"Experiments declared significant"</span>, <span class="at">colour =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">11</span>) <span class="sc">+</span></span>
-<span id="cb41-10"><a href="#cb41-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"bottom"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a>peeking <span class="sc">|&gt;</span></span>
+<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>  tidyr<span class="sc">::</span><span class="fu">pivot_longer</span>(<span class="sc">-</span>day, <span class="at">names_to =</span> <span class="st">"approach"</span>, <span class="at">values_to =</span> <span class="st">"rate"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">ggplot</span>(<span class="fu">aes</span>(day, rate, <span class="at">colour =</span> approach)) <span class="sc">+</span></span>
+<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_line</span>(<span class="at">linewidth =</span> <span class="dv">1</span>) <span class="sc">+</span></span>
+<span id="cb54-5"><a href="#cb54-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="fl">0.05</span>, <span class="at">linetype =</span> <span class="st">"dashed"</span>) <span class="sc">+</span></span>
+<span id="cb54-6"><a href="#cb54-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_y_continuous</span>(<span class="at">labels =</span> scales<span class="sc">::</span>percent, <span class="at">limits =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="cn">NA</span>)) <span class="sc">+</span></span>
+<span id="cb54-7"><a href="#cb54-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"#E36414"</span>, <span class="st">"#0F4C5C"</span>)) <span class="sc">+</span></span>
+<span id="cb54-8"><a href="#cb54-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Day of the experiment"</span>, <span class="at">y =</span> <span class="st">"Experiments declared significant"</span>, <span class="at">colour =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb54-9"><a href="#cb54-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>(<span class="at">base_size =</span> <span class="dv">11</span>) <span class="sc">+</span></span>
+<span id="cb54-10"><a href="#cb54-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"bottom"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output-display">
 <div id="fig-peeking" class="quarto-float quarto-figure quarto-figure-center anchored">
@@ -1359,9 +1469,9 @@ Figure&nbsp;2: False positives in 2,000 simulated experiments in which the nudge
 <h2 class="anchored" data-anchor-id="writing-it-up">10. Writing it up</h2>
 <p>A good A/B test report gives the decision-maker everything needed to judge the result, including the problems:</p>
 <blockquote class="blockquote">
-<p><strong>Savings nudge experiment, 1–28 September 2026.</strong> 20,000 users were randomised to the current app or the app with a savings nudge; the primary metric was opening a savings pocket within 30 days. A sample ratio mismatch was found (10,358 treatment vs 9,642 control, p &lt; 0.001), confined to iOS, so the main analysis uses Android users (n = 14,440). In Android users, the nudge raised opt-in from 8.4% to 11.2%, a difference of 2.8 percentage points (95% CI 1.8 to 3.8; relative lift 34%), and the result was similar across all users. Mean rand saved per user rose by R16 (95% CI R7 to R24), driven by more users starting to save. Uninstalls and complaints were slightly higher with the nudge, but not significantly; the data can’t rule out up to 0.79 extra uninstalls per 100 users. <strong>Recommendation:</strong> fix the iOS assignment, then roll out the nudge while monitoring uninstalls.</p>
+<p><strong>Savings nudge experiment, 1–28 September 2026.</strong> 20,000 users were randomised to the current app or the app with a savings nudge; the primary metric was opening a savings pocket within 30 days. A sample ratio mismatch was found (10,358 treatment vs 9,642 control, p &lt; 0.001), confined to iOS. Its cause hasn’t been found, so these results are <strong>provisional</strong>: the analysis uses Android users (n = 14,440), a choice made after the mismatch was found, and checks it against all users. In Android users, the nudge raised opt-in from 8.4% to 11.2%, a difference of 2.8 percentage points (95% CI 1.8 to 3.8; relative lift 34%), and the result was similar across all users. Mean rand saved per user rose by R16 (95% CI R7 to R24), driven by more users starting to save. Uninstalls and complaints were slightly higher with the nudge, but not significantly; the data can’t rule out up to 0.79 extra uninstalls per 100 users. <strong>Recommendation:</strong> don’t roll out yet. Fix the iOS assignment bug and rerun the test; the Android results are promising but provisional. If the rerun confirms them, roll out the nudge while monitoring uninstalls.</p>
 </blockquote>
-<p>The report states the <strong>design</strong> (randomised, what was measured, when), the <strong>problem found</strong> and how it was handled, the <strong>effect size with its interval</strong>, the <strong>guardrails</strong>, and the <strong>decision</strong>. It doesn’t lead with the p-value, and it doesn’t mention the Premium segment as a finding.</p>
+<p>The report states the <strong>design</strong> (randomised, what was measured, when), the <strong>problem found</strong>, how it was handled and what that means for confidence in the result, the <strong>effect size with its interval</strong>, the <strong>guardrails</strong>, and the <strong>decision</strong>. It doesn’t lead with the p-value, it doesn’t mention the Premium segment as a finding, and it doesn’t recommend acting on a result the team can’t yet trust.</p>
 </section>
 <section id="common-mistakes" class="level2">
 <h2 class="anchored" data-anchor-id="common-mistakes">Common mistakes</h2>
@@ -1401,21 +1511,26 @@ Table&nbsp;11: Common A/B testing mistakes
 <td>Fix the sample size in advance, or use a sequential method <span class="citation" data-cites="johari2017">(<a href="#ref-johari2017" role="doc-biblioref">Johari et al., 2017</a>)</span></td>
 </tr>
 <tr class="even">
+<td>Choosing which users to analyse after seeing the data</td>
+<td>It wasn’t in the plan, so it can favour the result you hoped for</td>
+<td>Decide exclusions in advance; if a problem forces a change, call the result provisional and confirm it with a rerun</td>
+</tr>
+<tr class="odd">
 <td>Reporting only the relative lift</td>
 <td>“Up 34%” sounds bigger than “up 2.8 points”</td>
 <td>Give the absolute difference, its interval, and the relative lift</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Reading a non-significant guardrail as “no harm”</td>
 <td>The test may not have the power to see harm</td>
 <td>Look at the upper end of the interval; set an acceptable limit in advance</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td>Reporting the best segment</td>
 <td>Among several segments, one has the largest difference by chance</td>
 <td>Test the interaction; treat segment results as ideas for the next test</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td>Using a t-test without a thought on a skewed outcome</td>
 <td>Fine for large samples, misleading for small ones</td>
 <td>Check with the bootstrap <span class="citation" data-cites="efron1993">(<a href="#ref-efron1993" role="doc-biblioref">Efron and Tibshirani, 1993</a>)</span></td>
@@ -1452,6 +1567,9 @@ Johari, R., Koomen, P., Pekelis, L. and Walsh, D., 2017. Peeking at <span>A/B</s
 </div>
 <div id="ref-kohavi2020" class="csl-entry" role="listitem">
 Kohavi, R., Tang, D. and Xu, Y., 2020. <em>Trustworthy online controlled experiments: A practical guide to <span>A/B</span> testing</em>. Cambridge: Cambridge University Press. https://doi.org/<a href="https://doi.org/10.1017/9781108653985">10.1017/9781108653985</a>.
+</div>
+<div id="ref-schulz2010" class="csl-entry" role="listitem">
+Schulz, K.F., Altman, D.G., Moher, D. and CONSORT Group, 2010. <span>CONSORT</span> 2010 statement: Updated guidelines for reporting parallel group randomised trials. <em>BMJ</em>, 340, p.c332. https://doi.org/<a href="https://doi.org/10.1136/bmj.c332">10.1136/bmj.c332</a>.
 </div>
 </div></section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
