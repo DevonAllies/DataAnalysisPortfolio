@@ -1,7 +1,7 @@
 ---
 title: "Devon Allies"
-subtitle: "Data Analyst & Bioinformatician"
-description: "Devon Allies, data analyst and bioinformatician in Cape Town: data pipelines, models and dashboards across health, genomics and finance; R, Python and command-line tutorials; and TB research publications."
+subtitle: "Data Analyst · SQL, Python, R, Power BI · experimentation & pipelines"
+description: "Devon Allies, data analyst in Cape Town: SQL, Python, R and Power BI; data pipelines, models, dashboards and A/B test analysis across finance and public health, with a background in clinical research and bioinformatics; R, Python and command-line tutorials; and TB research publications."
 body-classes: hide-description   # description is for search/link previews only
 image: assets/images/og-card.jpg          # link-preview image
 include-in-header:                 # Google Search Console ownership check
@@ -20,7 +20,7 @@ listing:
   contents:
     - projects/credit-scorecard/index.qmd
     - projects/za-influenza-forecasting/index.qmd
-    - projects/wgs-variant-calling-pipeline/index.qmd
+    - projects/aws-flunet-pipeline/index.qmd
   type: grid
   grid-columns: 3
   max-description-length: 400   # show the whole description; the default cuts it at 175 characters
@@ -71,18 +71,80 @@ shorten <- function(x, n = 22) {
 ```
 
 ::: {.home-intro}
-I'm a data analyst and bioinformatician. I build the pipelines, models and dashboards that turn messy data into decisions: genomic and clinical data, [public health surveillance](projects/za-influenza-forecasting/index.qmd) and [credit risk](projects/credit-scorecard/index.qmd). Behind that are over 15 years in biomedical science, including 10 in tuberculosis research. I started at the lab bench, processing clinical samples and running flow cytometry, and went on to coordinate multi-site clinical studies, so I know how the data I work with is produced. I'm currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I'm open to research collaborations and freelance data and bioinformatics work.
+I'm a data analyst. I build the pipelines, models and dashboards that turn messy data into decisions: SQL reporting views and a Power BI dashboard for a [credit risk scorecard](projects/credit-scorecard/index.qmd), a [serverless AWS pipeline](projects/aws-flunet-pipeline/index.qmd) for public health data, [influenza forecasting](projects/za-influenza-forecasting/index.qmd), and [A/B test analysis](writing/ab-testing/index.qmd). I came to data from over 15 years in biomedical research, where I coordinated multi-site clinical studies. That's where I learnt how data is produced, why its quality matters, and how to set up a fair comparison. I'm currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I'm open to research collaborations and freelance data and bioinformatics work.
 
 [View projects](projects.qmd){.btn .btn-primary}
 [About me](about.qmd){.btn .btn-outline-primary}
 [Work with me](contact.qmd#work-with-me){.btn .btn-outline-primary}
 :::
 
+## What I work with {.work-heading}
+
+::: {.work-strip}
+
+::: {.work-item}
+[<i class="bi bi-database"></i>]{.work-icon}
+[SQL]{.work-name}
+[CTEs, window functions, reporting views, Athena]{.work-tools}
+[[Credit scorecard](projects/credit-scorecard/index.qmd){.stretched-link}]{.work-link}
+:::
+
+::: {.work-item}
+[<i class="bi bi-bar-chart-line"></i>]{.work-icon}
+[Power BI]{.work-name}
+[Dashboards on SQL views: default rates, trends, drift]{.work-tools}
+[[Scorecard dashboard](projects/credit-scorecard/index.qmd){.stretched-link}]{.work-link}
+:::
+
+::: {.work-item}
+[<i class="bi bi-signpost-split"></i>]{.work-icon}
+[A/B testing]{.work-name}
+[Power, randomisation checks, guardrails, write-up]{.work-tools}
+[[A/B testing article](writing/ab-testing/index.qmd){.stretched-link}]{.work-link}
+:::
+
+::: {.work-item}
+[<i class="bi bi-code-slash"></i>]{.work-icon}
+[Python & R]{.work-name}
+[pandas, scikit-learn, statsmodels, tidyverse]{.work-tools}
+[[Flu forecasting](projects/za-influenza-forecasting/index.qmd){.stretched-link}]{.work-link}
+:::
+
+::: {.work-item}
+[<i class="bi bi-diagram-3"></i>]{.work-icon}
+[Data pipelines]{.work-name}
+[AWS Lambda, S3 and Athena; Databricks lakehouses]{.work-tools}
+[[AWS pipeline](projects/aws-flunet-pipeline/index.qmd){.stretched-link}]{.work-link}
+:::
+
+::: {.work-item}
+[<i class="bi bi-shield-check"></i>]{.work-icon}
+[Data quality]{.work-name}
+[Validation, reconciliation, profiling, cleaning]{.work-tools}
+[[Cleaning tutorial](tutorials/03-clean-data-in-r/clean-data-in-r.qmd){.stretched-link}]{.work-link}
+:::
+
+::: {.work-item}
+[<i class="bi bi-cpu"></i>]{.work-icon}
+[Machine learning]{.work-name}
+[Classification, scorecards, forecasting, MLflow]{.work-tools}
+[[Credit risk models](projects/credit-risk-pipeline/index.qmd){.stretched-link}]{.work-link}
+:::
+
+::: {.work-item}
+[<i class="bi bi-diagram-2"></i>]{.work-icon}
+[Bioinformatics]{.work-name}
+[Nextflow, GATK, whole-genome sequencing]{.work-tools}
+[[Variant calling pipeline](projects/wgs-variant-calling-pipeline/index.qmd){.stretched-link}]{.work-link}
+:::
+
+:::
+
 ::: {.stats-strip}
 
 ::: {.stat}
 [15+]{.stat-number}
-[years in biomedical science]{.stat-label}
+[years in research]{.stat-label}
 :::
 
 ::: {.stat}
@@ -138,7 +200,7 @@ cat(":::\n")
 ## Get in touch
 
 ::: {.contact-strip}
-I'm always happy to talk about bioinformatics, data science and TB research.
+I'm always happy to talk about data analysis, experimentation and bioinformatics.
 
 [<i class="bi bi-send"></i> Send me a message](contact.qmd){.btn .btn-primary}
 [<i class="bi bi-linkedin"></i> LinkedIn](https://www.linkedin.com/in/devonallies/){.btn .btn-outline-primary}

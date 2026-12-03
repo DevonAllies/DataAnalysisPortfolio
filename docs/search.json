@@ -501,14 +501,14 @@
     "href": "index.html",
     "title": "Devon Allies",
     "section": "",
-    "text": "I’m a data analyst and bioinformatician. I build the pipelines, models and dashboards that turn messy data into decisions: genomic and clinical data, public health surveillance and credit risk. Behind that are over 15 years in biomedical science, including 10 in tuberculosis research. I started at the lab bench, processing clinical samples and running flow cytometry, and went on to coordinate multi-site clinical studies, so I know how the data I work with is produced. I’m currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I’m open to research collaborations and freelance data and bioinformatics work.\nView projects About me Work with me"
+    "text": "I’m a data analyst. I build the pipelines, models and dashboards that turn messy data into decisions: SQL reporting views and a Power BI dashboard for a credit risk scorecard, a serverless AWS pipeline for public health data, influenza forecasting, and A/B test analysis. I came to data from over 15 years in biomedical research, where I coordinated multi-site clinical studies. That’s where I learnt how data is produced, why its quality matters, and how to set up a fair comparison. I’m currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I’m open to research collaborations and freelance data and bioinformatics work.\nView projects About me Work with me"
   },
   {
     "objectID": "index.html#featured-projects",
     "href": "index.html#featured-projects",
     "title": "Devon Allies",
     "section": "Featured projects",
-    "text": "Featured projects\n\n\n\n\n\n\n\n\n\n\nCredit Risk Scorecard: Deployed and Monitored\n\n\n\nFinance\n\nCredit risk\n\nMachine learning\n\nDatabricks\n\nSQL\n\nPower BI\n\n\n\nWoE/IV scorecard built on a simulated South African lender, deployed as a scheduled Databricks job with MLflow versioning, PSI monitoring, SQL reporting views and a Power BI dashboard.\n\n\n\n\n\n\n\n\n\n\n\n\nForecasting Influenza in South Africa\n\n\n\nPublic health\n\nForecasting\n\nTime series\n\nR\n\nPython\n\n\n\nForecasting South Africa’s weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons.\n\n\n\n\n\n\n\n\n\n\n\n\nA Nextflow Pipeline for Whole-Genome Variant Calling\n\n\n\nBioinformatics\n\nData engineering\n\nNextflow\n\n\n\nA modular Nextflow DSL2 pipeline that takes paired-end whole-genome sequencing reads to joint-called, filtered variants with BWA-MEM, SAMtools and GATK, built to run on a PBS cluster and to compare two reference genomes.\n\n\n\n\n\nNo matching items"
+    "text": "Featured projects\n\n\n\n\n\n\n\n\n\n\nCredit Risk Scorecard: Deployed and Monitored\n\n\n\nFinance\n\nCredit risk\n\nMachine learning\n\nDatabricks\n\nSQL\n\nPower BI\n\n\n\nWoE/IV scorecard built on a simulated South African lender, deployed as a scheduled Databricks job with MLflow versioning, PSI monitoring, SQL reporting views and a Power BI dashboard.\n\n\n\n\n\n\n\n\n\n\n\n\nForecasting Influenza in South Africa\n\n\n\nPublic health\n\nForecasting\n\nTime series\n\nR\n\nPython\n\n\n\nForecasting South Africa’s weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons.\n\n\n\n\n\n\n\n\n\n\n\n\nServerless AWS Pipeline for WHO FluNet Data\n\n\n\nAWS\n\nData engineering\n\nSQL\n\nPublic health\n\n\n\nA serverless AWS pipeline that downloads South Africa’s weekly influenza data from WHO FluNet every Monday with Lambda and EventBridge, keeps dated snapshots in S3 and queries them with Athena, with least-privilege IAM and data-quality profiling.\n\n\n\n\n\nNo matching items"
   },
   {
     "objectID": "index.html#latest",
@@ -522,7 +522,7 @@
     "href": "index.html#get-in-touch",
     "title": "Devon Allies",
     "section": "Get in touch",
-    "text": "Get in touch\n\nI’m always happy to talk about bioinformatics, data science and TB research.\n Send me a message  LinkedIn  GitHub  X  Email  Discord"
+    "text": "Get in touch\n\nI’m always happy to talk about data analysis, experimentation and bioinformatics.\n Send me a message  LinkedIn  GitHub  X  Email  Discord"
   },
   {
     "objectID": "projects/bal-databricks-pipeline/index.html",
@@ -2042,5 +2042,12 @@
     "title": "A/B testing: checking, analysing and reporting an experiment",
     "section": "Common mistakes",
     "text": "Common mistakes\n\n\n\nTable 11: Common A/B testing mistakes\n\n\n\n\n\n\n\n\n\n\nMistake\nWhy it’s a problem\nInstead\n\n\n\n\nSkipping the sample ratio check\nAn uneven split means something other than chance chose the groups, and the comparison may be biased\nTest the split first; find the cause before trusting the result (Fabijan et al., 2019)\n\n\nChoosing the metric after seeing the results\nWith several metrics, one will often look good by chance\nName one primary metric before the test\n\n\nStopping when the result looks significant\nRepeated looks inflate false positives far beyond 5%\nFix the sample size in advance, or use a sequential method (Johari et al., 2017)\n\n\nReporting only the relative lift\n“Up 34%” sounds bigger than “up 2.8 points”\nGive the absolute difference, its interval, and the relative lift\n\n\nReading a non-significant guardrail as “no harm”\nThe test may not have the power to see harm\nLook at the upper end of the interval; set an acceptable limit in advance\n\n\nReporting the best segment\nAmong several segments, one has the largest difference by chance\nTest the interaction; treat segment results as ideas for the next test\n\n\nUsing a t-test without a thought on a skewed outcome\nFine for large samples, misleading for small ones\nCheck with the bootstrap (Efron and Tibshirani, 1993)\n\n\n\n\n\n\nThe statistics in an A/B test are simple. What makes the result trustworthy is everything around them: a plan made in advance, checks before the analysis, and a report that shows the problems as well as the result."
+  },
+  {
+    "objectID": "index.html#what-i-work-with",
+    "href": "index.html#what-i-work-with",
+    "title": "Devon Allies",
+    "section": "What I work with",
+    "text": "What I work with\n\n\n SQL CTEs, window functions, reporting views, Athena Credit scorecard\n\n\n Power BI Dashboards on SQL views: default rates, trends, drift Scorecard dashboard\n\n\n A/B testing Power, randomisation checks, guardrails, write-up A/B testing article\n\n\n Python & R pandas, scikit-learn, statsmodels, tidyverse Flu forecasting\n\n\n Data pipelines AWS Lambda, S3 and Athena; Databricks lakehouses AWS pipeline\n\n\n Data quality Validation, reconciliation, profiling, cleaning Cleaning tutorial\n\n\n Machine learning Classification, scorecards, forecasting, MLflow Credit risk models\n\n\n Bioinformatics Nextflow, GATK, whole-genome sequencing Variant calling pipeline\n\n\n\n\n15+ years in research\n\n\n3 peer-reviewed papers\n\n\n100+ citations\n\n\n10 portfolio projects"
   }
 ]
