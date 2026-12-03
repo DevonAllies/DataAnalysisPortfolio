@@ -1,0 +1,543 @@
+---
+title: "A/B testing: checking, analysing and reporting an experiment"
+subtitle: "From sample ratio checks to guardrails, skewed outcomes and the danger of peeking, worked through in R on a simulated savings-app experiment"
+author: "Devon Allies"
+date: 2026-12-03
+description: "How to analyse an A/B test in R: planning the sample size, checking the data before looking at results (duplicates, missing values, sample ratio mismatch), comparing two proportions with prop.test(), reporting the difference with a confidence interval, checking guardrail metrics, analysing a skewed outcome with the bootstrap, using pre-experiment data to narrow the interval (CUPED), why segment results and peeking mislead, and how to write up the decision."
+categories: [Statistics, R, Experimentation]
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+engine: knitr
+toc: true
+toc-depth: 2
+toc-location: left
+code-fold: true
+code-summary: "Show the code"
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| code-summary: "Show the code: packages and data"
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(kableExtra)
+library(pwr)        # sample size (section 2)
+
+raw <- read_csv("../../tutorials/data/savings_nudge_ab_test.csv", show_col_types = FALSE)
+
+show_table <- function(df, ...) {
+  kbl(df, ...) |>
+    kable_styling(bootstrap_options = c("striped", "hover", "condensed"),
+                  full_width = FALSE, position = "left")
+}
+pct <- function(x, accuracy = 0.1) scales::percent(x, accuracy = accuracy)
+```
+
+An **A/B test** is an experiment: people are split at random into two groups, one group sees the current version of something (A, the **control**) and the other sees a change (B, the **treatment**), and the groups are compared on an outcome decided in advance. Because the split is random, a clear difference between the groups can be put down to the change itself, not to who happened to be in each group. That's what makes it more convincing than comparing users before and after a change.
+
+The statistics for a simple A/B test are a test most people have already met: comparing two proportions. Most of the work, and most of the mistakes, are elsewhere: checking that the split really was random, choosing what to measure, and resisting the temptation to look early or slice the results until something turns up [@kohavi2020]. This article works through all of it on one experiment.
+
+::: {.callout-important appearance="simple"}
+## Simulated data
+
+Every value here is **simulated**: no row describes a real person or a real app, and the effects and problems in the data were built into it. The results describe this dataset only, not how real people respond to savings prompts.
+:::
+
+[Download savings_nudge_ab_test.csv](../../tutorials/data/savings_nudge_ab_test.csv){.btn .btn-sm .btn-outline-primary}
+
+## 1. The experiment
+
+A banking app wants more users to open a savings pocket. For four weeks in September 2026, every user who opened the app was assigned at random, 50/50, to:
+
+- **Control:** the app as it was.
+- **Treatment:** the app plus a **nudge**, a prompt suggesting they start saving.
+
+Before the test started, the team wrote down what they would measure:
+
+| Role | Metric | Column |
+|---|---|---|
+| **Primary metric** (decides the result) | Opened a savings pocket within 30 days | `opted_in` |
+| Secondary metrics | Days until opening it; rand saved in 30 days | `days_to_opt_in`, `amount_saved_30d_zar` |
+| **Guardrail metrics** (must not get worse) | Uninstalled the app; logged a complaint | `uninstalled_30d`, `complaint_logged` |
+| Background | Device, province, account tier, age, months as a customer, monthly spending before the test | `device` … `pre_period_monthly_spend_zar` |
+
+: The metrics, chosen before the experiment started {#tbl-metrics}
+
+Choosing **one primary metric in advance** matters. With six outcomes to choose from, at least one will often look good by chance, and picking it afterwards turns a fair test into a search for good news. Guardrails protect against the opposite problem: a change that wins on its own metric while quietly annoying people.
+
+### How users are assigned
+
+In this dataset the assignment has already happened: the `group` column records it. In a real experiment, the assignment is done by the app itself, as each user arrives. It can also be done in R, when the list of people is known in advance (an email or SMS campaign, say). There are three common ways, shown here on the dataset's user IDs:
+
+```{r}
+#| label: assign-ids
+#| code-fold: false
+user_ids <- unique(raw$user_id)
+length(user_ids)
+```
+
+**1. A coin toss for each user.** `sample()` picks "control" or "treatment" for each user, each with probability 0.5. `set.seed()` makes the random draw repeatable, so the same code gives the same groups next time:
+
+```{r}
+#| label: assign-coin
+#| code-fold: false
+set.seed(42)
+coin <- sample(c("control", "treatment"), length(user_ids), replace = TRUE)
+```
+
+Each user's group is random, but the group **sizes** are random too, so they come out close to 50/50 rather than exactly.
+
+**2. Shuffle exactly half into each group.** Make a list with equal numbers of each label, then shuffle it:
+
+```{r}
+#| label: assign-shuffle
+#| code-fold: false
+set.seed(42)
+shuffled <- sample(rep(c("control", "treatment"), length.out = length(user_ids)))
+```
+
+This gives exactly equal groups, which is the usual choice when everyone is known in advance. To keep the groups balanced within a subgroup as well (half of the iOS users and half of the Android users in each group), shuffle within each subgroup, for example with `group_by(device)` and `mutate()`. That's called **stratified randomisation**.
+
+**3. Hash the user ID.** Apps usually can't shuffle a list, because users arrive one at a time, and a user must stay in the same group every time they open the app. The usual solution is a **hash**: a function that scrambles text into a number that looks random but is always the same for the same text [@kohavi2020]. Here the user ID, plus the experiment's name, is turned into a number from 0 to 99, and users below 50 go into control:
+
+```{r}
+#| label: assign-hash
+#| code-fold: false
+assign_group <- function(id, experiment = "savings-nudge-2026") {
+  hash <- vapply(paste0(experiment, id), digest::digest, character(1),
+                 algo = "md5", serialize = FALSE)
+  bucket <- strtoi(substr(hash, 1, 7), base = 16) %% 100   # a number from 0 to 99
+  ifelse(bucket < 50, "control", "treatment")
+}
+
+hashed <- assign_group(user_ids)
+identical(hashed, assign_group(user_ids))   # the same users get the same groups every time
+```
+
+Nothing needs to be stored: the app can work out any user's group from their ID whenever it needs it. Including the experiment's name means the next experiment reshuffles everyone, so one test's groups don't carry over into the next.
+
+```{r}
+#| label: tbl-assign
+#| tbl-cap: "Group sizes for the same 20,000 users under each way of assigning them"
+tibble(Method = c("Coin toss", "Shuffle", "Hash of the user ID"),
+       Control = c(sum(coin == "control"), sum(shuffled == "control"), sum(hashed == "control")),
+       Treatment = c(sum(coin == "treatment"), sum(shuffled == "treatment"), sum(hashed == "treatment"))) |>
+  mutate(`Share in treatment` = pct(Treatment / (Control + Treatment))) |>
+  show_table()
+```
+
+The coin toss and the hash give groups close to, but not exactly, half each; the shuffle gives exactly half. (The check in section 3 gives p = `r round(chisq.test(table(hashed))$p.value, 2)` for the hash's split: no sign of a problem.) All three are fair. What matters is that **nothing about the user** decides their group, which is what section 3 checks.
+
+## 2. Before the experiment: how many users?
+
+The sample size is set before the test, with a power calculation (see [Power calculations: why you need one, and how to do it](../power-calculations/index.qmd)). Suppose about 8.4% of users open a savings pocket in a month, and the team decides that a rise of 2 percentage points, to 10.4%, would be worth building. For two proportions, `pwr` [@champely2020] uses Cohen's *h*, which `ES.h()` calculates from the two rates:
+
+```{r}
+#| label: power
+#| code-fold: false
+pwr.2p.test(h = ES.h(0.104, 0.084), power = 0.80, sig.level = 0.05)
+```
+
+```{r}
+#| label: power-n
+#| include: false
+n_needed <- ceiling(pwr.2p.test(h = ES.h(0.104, 0.084), power = 0.80)$n)
+```
+
+About **`r format(n_needed, big.mark = ",")` users per group** gives an 80% chance of detecting a 2-point rise. The test ran until about 10,000 per group, so it has more power than that. Fixing the sample size in advance also decides **when the test ends**, which matters in section 9.
+
+## 3. Check the data before looking at results
+
+Look at the data's quality before the outcome, so that what you find can't influence how you clean it.
+
+### Duplicates and missing values
+
+```{r}
+#| label: duplicates
+#| code-fold: false
+nrow(raw)
+sum(duplicated(raw$user_id))   # users that appear more than once
+sum(duplicated(raw))           # rows that are exact copies
+```
+
+```{r}
+#| label: dedupe
+#| code-fold: false
+ab <- distinct(raw)
+ab$group <- factor(ab$group, levels = c("control", "treatment"))
+colSums(is.na(ab))
+```
+
+The `r sum(duplicated(raw))` repeated users are exact copies of other rows, the kind of thing a logging system produces when it records an event twice, so keeping one copy of each is safe. If the copies had disagreed (a user in both groups, say), that would be a much bigger problem.
+
+Two columns have missing values:
+
+- `days_to_opt_in` is missing for everyone who didn't open a pocket. That's expected: there's no number of days for something that didn't happen.
+- `province` is missing for `r sum(is.na(ab$province))` users. Province isn't part of the main analysis, so these users stay in.
+
+### Sample ratio mismatch
+
+Users were meant to be split 50/50. With `r format(nrow(ab), big.mark = ",")` users, the groups won't be exactly equal, but they should be close. A **chi-square goodness-of-fit test** checks whether the split is further from 50/50 than chance would explain:
+
+```{r}
+#| label: srm
+#| code-fold: false
+table(ab$group)
+chisq.test(table(ab$group), p = c(0.5, 0.5))
+```
+
+```{r}
+#| label: srm-values
+#| include: false
+srm_p <- chisq.test(table(ab$group), p = c(0.5, 0.5))$p.value
+```
+
+The treatment group has `r format(sum(ab$group == "treatment") - sum(ab$group == "control"), big.mark = ",")` more users than control, and a split this uneven would happen by chance `r if (srm_p < 1e-6) "less than once in a million" else paste("with a probability of", signif(srm_p, 1))` experiments. This is a **sample ratio mismatch** (SRM). It's one of the most important checks in A/B testing, because it means something other than the random split decided who ended up in each group: a bug in assignment, users dropping out of one group's logs, or a filter applied differently to the two groups. Whatever caused it may also be connected to the outcome, so **the comparison can't be trusted until the cause is found** [@fabijan2019; @kohavi2020].
+
+The first step is to find where the imbalance comes from. Splitting the check by device:
+
+```{r}
+#| label: tbl-srm-device
+#| tbl-cap: "Group sizes by device. Each p-value tests whether that device's split is further from 50/50 than chance would explain (exact binomial test)."
+ab |>
+  count(device, group) |>
+  tidyr::pivot_wider(names_from = group, values_from = n) |>
+  rowwise() |>
+  mutate(`Share in treatment` = pct(treatment / (control + treatment)),
+         p = scales::pvalue(binom.test(treatment, control + treatment)$p.value)) |>
+  ungroup() |>
+  rename(Device = device, Control = control, Treatment = treatment) |>
+  show_table()
+```
+
+The Android split is close to 50/50. The whole imbalance is on **iOS**, where about 55% of users landed in treatment. Because the app assigns users itself (see [How users are assigned](#how-users-are-assigned)), a likely explanation is a difference between the iOS and Android versions of that code, or in how each version records which users saw the experiment. In a real company the next step would be to ask the engineers what differs between the iOS and Android versions of the experiment; in this simulated data there's no one to ask.
+
+Two further checks help decide how worried to be. If the extra iOS treatment users were a particular kind of user (newer, or bigger spenders), they would bias the result. Comparing the iOS groups on what was measured **before** the test:
+
+```{r}
+#| label: tbl-ios-balance
+#| tbl-cap: "iOS users in each group, compared on what was measured before the experiment"
+ab |>
+  filter(device == "iOS") |>
+  group_by(Group = group) |>
+  summarise(Users = n(),
+            `Mean age` = round(mean(age), 1),
+            `Mean months as customer` = round(mean(tenure_months), 1),
+            `Median monthly spend (R)` = format(round(median(pre_period_monthly_spend_zar)), big.mark = ","),
+            `Premium tier` = pct(mean(account_tier == "Premium"))) |>
+  show_table()
+```
+
+```{r}
+#| label: ios-balance-tests
+#| include: false
+ios <- filter(ab, device == "iOS")
+balance_p <- c(age    = wilcox.test(age ~ group, ios)$p.value,
+               tenure = wilcox.test(tenure_months ~ group, ios)$p.value,
+               spend  = wilcox.test(pre_period_monthly_spend_zar ~ group, ios)$p.value,
+               tier   = chisq.test(table(ios$account_tier, ios$group))$p.value)
+```
+
+The two iOS groups look alike (the smallest p-value comparing them is `r round(min(balance_p), 2)`). That's reassuring, but it only covers what was measured: the extra users could still differ in ways the data doesn't record.
+
+**What to do about it.** The honest options are to fix the bug and rerun the test, or to analyse the part of the data that isn't affected and report the problem. Here, the analysis below uses **Android users as the main result**, because their split shows no sign of a problem, and repeats it on all users to see whether the answer changes. Quietly dropping the extra treatment users to make the groups equal isn't an option: there's no way to tell which users are the "extra" ones.
+
+```{r}
+#| label: android
+#| code-fold: false
+android <- filter(ab, device == "Android")
+```
+
+## 4. The primary metric: did more users open a savings pocket?
+
+The primary metric is a yes/no outcome for each user, so the comparison is between **two proportions**. `prop.test()` takes the number of successes and the number of users in each group:
+
+```{r}
+#| label: prop-test
+#| code-fold: false
+counts <- android |>
+  group_by(group) |>
+  summarise(opted_in = sum(opted_in), users = n())
+counts
+
+prop.test(x = counts$opted_in, n = counts$users)
+```
+
+```{r}
+#| label: prop-values
+#| include: false
+primary <- prop.test(x = counts$opted_in, n = counts$users)
+rate_c <- unname(primary$estimate[1]); rate_t <- unname(primary$estimate[2])
+diff_pp <- (rate_t - rate_c) * 100
+ci_pp <- -rev(primary$conf.int) * 100       # treatment minus control
+lift <- rate_t / rate_c - 1
+```
+
+### Reading the output
+
+| Line | What it means |
+|---|---|
+| `X-squared` and `p-value` | The test statistic and its p-value: how surprising a difference this large would be if the nudge had no effect |
+| `alternative hypothesis` | The test is two-sided: it would also have flagged a nudge that **lowered** opt-in |
+| `95 percent confidence interval` | The range of plausible values for the difference in proportions. It's **control minus treatment** here, because control is listed first, so both ends are negative |
+| `prop 1`, `prop 2` | The opt-in rate in control and in treatment |
+
+: Reading prop.test() output {#tbl-prop-output}
+
+The p-value says the difference is unlikely to be chance, but the result that matters for a decision is **how big** it is. Turning the interval around to read as treatment minus control:
+
+- Opt-in went from **`r pct(rate_c)`** in control to **`r pct(rate_t)`** with the nudge.
+- That's a difference of **`r sprintf("%.1f", diff_pp)` percentage points** (95% CI `r sprintf("%.1f", ci_pp[1])` to `r sprintf("%.1f", ci_pp[2])`).
+- As a **relative lift**, the nudge raised opt-in by about **`r pct(lift, 1)`**.
+
+Both ways of describing it are useful, but they sound very different ("up 2.8 points" versus "up a third"), so always give the absolute difference alongside the relative one, and never the relative lift alone.
+
+`prop.test()` applies a continuity correction by default, which makes it slightly conservative. With samples this large the correction makes almost no difference.
+
+### Does the answer change with all users?
+
+```{r}
+#| label: tbl-sensitivity
+#| tbl-cap: "The primary result in Android users (the main analysis), all users, and iOS users. Differences are treatment minus control."
+compare_rates <- function(df, label) {
+  x <- df |> group_by(group) |> summarise(s = sum(opted_in), n = n())
+  t <- prop.test(x$s, x$n)
+  tibble(Users = label, n = format(nrow(df), big.mark = ","),
+         Control = pct(t$estimate[1]), Treatment = pct(t$estimate[2]),
+         `Difference (points)` = sprintf("%.1f (%.1f to %.1f)",
+                                         (t$estimate[2] - t$estimate[1]) * 100,
+                                         -t$conf.int[2] * 100, -t$conf.int[1] * 100),
+         p = scales::pvalue(t$p.value))
+}
+bind_rows(compare_rates(android, "Android (main analysis)"),
+          compare_rates(ab, "All users"),
+          compare_rates(ios, "iOS only")) |>
+  show_table()
+```
+
+The estimate is about the same whichever users are included, and the iOS-only result (with a wider interval, because there are fewer iOS users) points the same way. So the sample ratio mismatch doesn't seem to have changed the answer here. It still belongs in the report, and the iOS assignment still needs fixing before the next experiment.
+
+## 5. Guardrails: did the nudge do harm?
+
+```{r}
+#| label: guardrails
+#| include: false
+guard <- function(var) {
+  x <- android |> group_by(group) |> summarise(s = sum(.data[[var]]), n = n())
+  t <- prop.test(x$s, x$n)
+  list(c = x$s[1] / x$n[1], t = x$s[2] / x$n[2], s = x$s,
+       lo = -t$conf.int[2] * 100, hi = -t$conf.int[1] * 100, p = t$p.value,
+       fisher_p = fisher.test(matrix(c(x$s, x$n - x$s), 2))$p.value)
+}
+unin <- guard("uninstalled_30d")
+comp <- guard("complaint_logged")
+```
+
+```{r}
+#| label: tbl-guardrails
+#| tbl-cap: "Guardrail metrics in Android users. Differences are treatment minus control, with 95% confidence intervals."
+tibble(Metric = c("Uninstalled the app", "Logged a complaint"),
+       Control = pct(c(unin$c, comp$c), 0.01),
+       Treatment = pct(c(unin$t, comp$t), 0.01),
+       `Difference (points)` = sprintf("%.2f (%.2f to %.2f)",
+                                       c(unin$t - unin$c, comp$t - comp$c) * 100,
+                                       c(unin$lo, comp$lo), c(unin$hi, comp$hi)),
+       p = scales::pvalue(c(unin$p, comp$p))) |>
+  show_table()
+```
+
+Both guardrails are a little higher with the nudge, and neither difference is significant. That **doesn't** mean the nudge is harmless. A non-significant result means the data can't tell; the confidence interval shows how much harm the data can't rule out. For uninstalls, the interval runs up to about **`r sprintf("%.2f", unin$hi)` percentage points**: the nudge might cost up to that many extra uninstalls for every 100 users. Whether that's acceptable is a business decision, best made **before** the test, by setting the largest increase the team would accept and checking that the interval stays below it.
+
+Complaints are rare (`r comp$s[1]` and `r comp$s[2]` in the two groups). With counts this small, Fisher's exact test is the safer choice; it gives p = `r signif(comp$fisher_p, 2)`, telling the same story.
+
+## 6. A skewed outcome: rand saved
+
+The amount saved in 30 days is the outcome the business cares about most, but it's an awkward one. Most users saved nothing, and a few saved a lot:
+
+```{r}
+#| label: fig-saved
+#| fig-cap: "Rand saved in 30 days by Android users who opened a savings pocket (log scale). The users who didn't open one, about 90% of each group, all saved R0 and aren't shown. The treatment bars are taller because more treatment users opened one; the two shapes are similar."
+#| fig-height: 3.4
+android |>
+  filter(opted_in == 1) |>
+  ggplot(aes(amount_saved_30d_zar, fill = group)) +
+  geom_histogram(bins = 40, position = "identity", alpha = 0.55) +
+  scale_x_log10(labels = scales::label_comma(prefix = "R")) +
+  scale_fill_manual(values = c(control = "#0F4C5C", treatment = "#E36414")) +
+  labs(x = "Rand saved in 30 days (log scale)", y = "Users", fill = NULL) +
+  theme_minimal(base_size = 11)
+```
+
+The useful summary for the business is the **mean saved per user, counting the zeros**: multiplied by the number of users, it gives the total saved. A t-test compares means, and with thousands of users per group, the mean is close to normally distributed even when the data aren't, so a Welch t-test is reasonable. The **bootstrap** [@efron1993] checks it without that assumption: resample users with replacement many times, recalculate the difference each time, and take the middle 95% of the results as the interval.
+
+```{r}
+#| label: bootstrap
+#| code-fold: false
+set.seed(2027)
+saved_c <- android$amount_saved_30d_zar[android$group == "control"]
+saved_t <- android$amount_saved_30d_zar[android$group == "treatment"]
+
+boot_diff <- replicate(4000, mean(sample(saved_t, replace = TRUE)) -
+                             mean(sample(saved_c, replace = TRUE)))
+quantile(boot_diff, c(0.025, 0.975))
+```
+
+```{r}
+#| label: saved-values
+#| include: false
+welch <- t.test(saved_t, saved_c)
+boot_ci <- quantile(boot_diff, c(0.025, 0.975))
+median_savers <- tapply(android$amount_saved_30d_zar[android$opted_in == 1],
+                        android$group[android$opted_in == 1], median)
+```
+
+| Method | Difference in mean saved per user | 95% CI |
+|---|---|---|
+| Welch t-test | R`r sprintf("%.2f", diff(rev(welch$estimate)))` | R`r sprintf("%.2f", welch$conf.int[1])` to R`r sprintf("%.2f", welch$conf.int[2])` |
+| Bootstrap | R`r sprintf("%.2f", mean(saved_t) - mean(saved_c))` | R`r sprintf("%.2f", boot_ci[1])` to R`r sprintf("%.2f", boot_ci[2])` |
+
+: Mean rand saved per user in 30 days, treatment minus control (Android users) {#tbl-saved}
+
+The two intervals agree, which is what you'd expect with this many users; the bootstrap matters more in smaller tests. Users with the nudge saved about **R`r round(mean(saved_t) - mean(saved_c))` more per user** on average.
+
+Where does that come from? Among users who did open a pocket, the median amount saved was about the same in both groups (R`r round(median_savers["control"])` in control and R`r round(median_savers["treatment"])` with the nudge). In this dataset, the nudge raised savings by getting **more people to start**, not by making savers save more. That's worth knowing, because it says what a better nudge would need to change.
+
+## 7. Using data from before the experiment
+
+Users differ a lot in how much they save, and that variation makes the confidence interval wide. Some of it is predictable from what happened **before** the test: here, people who spent more in the month before tended to save more. Adjusting for a pre-experiment measurement removes that predictable variation and narrows the interval without biasing the estimate, because the measurement can't have been affected by the treatment. In online experiments this is known as **CUPED** [@deng2013]; it's the same idea as adjusting for a baseline value in a regression (ANCOVA).
+
+```{r}
+#| label: cuped
+#| code-fold: false
+plain    <- lm(amount_saved_30d_zar ~ group, data = android)
+adjusted <- lm(amount_saved_30d_zar ~ group + pre_period_monthly_spend_zar, data = android)
+```
+
+```{r}
+#| label: tbl-cuped
+#| tbl-cap: "The treatment effect on rand saved per user, with and without adjusting for spending before the experiment (Android users)"
+cuped_rho <- cor(android$pre_period_monthly_spend_zar, android$amount_saved_30d_zar)
+bind_rows(broom::tidy(plain, conf.int = TRUE)[2, ] |> mutate(Model = "Group only"),
+          broom::tidy(adjusted, conf.int = TRUE)[2, ] |> mutate(Model = "Group + spending before the test")) |>
+  transmute(Model,
+            `Effect (R)` = sprintf("%.2f", estimate),
+            `Standard error` = sprintf("%.2f", std.error),
+            `95% CI (R)` = sprintf("%.2f to %.2f", conf.low, conf.high)) |>
+  show_table()
+```
+
+The interval is only a little narrower here. The gain depends on how strongly the earlier measurement predicts the outcome: the variance shrinks by a factor of 1 − ρ², where ρ is the correlation between them [@deng2013]. Spending before the test and rand saved have a correlation of `r sprintf("%.2f", cuped_rho)` in this data, which removes only about `r pct(cuped_rho^2, 1)` of the variance. The best pre-experiment variable is usually the outcome itself, measured before the test (rand saved in the previous month); this dataset doesn't have it. The method is cheap, so it's worth planning for when the test is designed.
+
+## 8. Segments: does the nudge work better for some users?
+
+Once a test has a result, the next question is usually "for whom?" The opt-in rate by account tier:
+
+```{r}
+#| label: tbl-segments
+#| tbl-cap: "Opt-in by account tier and group (Android users). Differences are treatment minus control."
+android |>
+  group_by(account_tier, group) |>
+  summarise(rate = mean(opted_in), n = n(), .groups = "drop") |>
+  tidyr::pivot_wider(names_from = group, values_from = c(rate, n)) |>
+  transmute(`Account tier` = account_tier,
+            Users = format(n_control + n_treatment, big.mark = ","),
+            Control = pct(rate_control), Treatment = pct(rate_treatment),
+            `Difference (points)` = sprintf("%.1f", (rate_treatment - rate_control) * 100)) |>
+  show_table()
+```
+
+Premium users seem to respond most. It's tempting to report "the nudge works best for Premium customers", but each segment is a smaller sample, and with several segments, one of them will have the largest difference just by chance. The right question is whether the effect **differs** between tiers more than chance would explain. A logistic regression with an **interaction** between group and tier answers that:
+
+```{r}
+#| label: interaction
+#| code-fold: false
+no_interaction <- glm(opted_in ~ group + account_tier, family = binomial, data = android)
+interaction    <- glm(opted_in ~ group * account_tier, family = binomial, data = android)
+anova(no_interaction, interaction, test = "Chisq")
+```
+
+```{r}
+#| label: interaction-p
+#| include: false
+int_p <- anova(no_interaction, interaction, test = "Chisq")$`Pr(>Chi)`[2]
+```
+
+The interaction isn't significant (p = `r round(int_p, 2)`): the data give no good evidence that the nudge works differently by tier. The Premium difference is consistent with the same effect everywhere plus noise. If a segment really matters for a decision, name it **before** the test and power the test for it. Segment results found afterwards are ideas for the next experiment, not findings [@kohavi2020].
+
+## 9. Peeking: why the end date is fixed
+
+An A/B test is tempting to watch. The results update every day, and stopping as soon as p drops below 0.05 feels efficient. It isn't: every look is another chance for random noise to cross the line, so a test that's checked daily and stopped at the first significant result will declare far more false winners than 5% [@johari2017].
+
+A simulation shows how much. Here, 2,000 experiments are run in which the nudge has **no effect at all** (both groups have the same 8.4% opt-in rate), each with about 700 new users a day for 28 days, as in this dataset. Each experiment is tested once a day:
+
+```{r}
+#| label: peeking-sim
+#| code-summary: "Show the code: simulating 2,000 experiments with no real effect"
+set.seed(2026)
+n_sims <- 2000; n_days <- 28; per_arm_per_day <- 357; rate <- 0.084
+
+# Cumulative successes in each group, one row per simulated experiment
+succ_c <- t(apply(matrix(rbinom(n_sims * n_days, per_arm_per_day, rate), n_sims), 1, cumsum))
+succ_t <- t(apply(matrix(rbinom(n_sims * n_days, per_arm_per_day, rate), n_sims), 1, cumsum))
+n_arm  <- matrix(per_arm_per_day * seq_len(n_days), n_sims, n_days, byrow = TRUE)
+
+# Two-proportion z-test on each day's running totals
+pooled <- (succ_c + succ_t) / (2 * n_arm)
+z <- (succ_t - succ_c) / n_arm / sqrt(pooled * (1 - pooled) * 2 / n_arm)
+significant <- abs(z) > qnorm(0.975)
+
+ever_significant <- apply(significant, 1, cumsum) > 0     # days x simulations
+peeking <- tibble(day = seq_len(n_days),
+                  `Stop at the first significant day` = rowMeans(ever_significant),
+                  `Test once at the planned end` = mean(significant[, n_days]))
+```
+
+```{r}
+#| label: fig-peeking
+#| fig-cap: "False positives in 2,000 simulated experiments in which the nudge has no effect. Checking every day and stopping at the first p < 0.05 (orange) declares a winner far more often than the 5% expected from one test at the planned end (teal)."
+#| fig-height: 3.6
+peeking |>
+  tidyr::pivot_longer(-day, names_to = "approach", values_to = "rate") |>
+  ggplot(aes(day, rate, colour = approach)) +
+  geom_line(linewidth = 1) +
+  geom_hline(yintercept = 0.05, linetype = "dashed") +
+  scale_y_continuous(labels = scales::percent, limits = c(0, NA)) +
+  scale_colour_manual(values = c("#E36414", "#0F4C5C")) +
+  labs(x = "Day of the experiment", y = "Experiments declared significant", colour = NULL) +
+  theme_minimal(base_size = 11) +
+  theme(legend.position = "bottom")
+```
+
+Tested once at the end, about `r pct(peeking[[3]][n_days], 1)` of these no-effect experiments come out significant, as they should. Checked daily and stopped at the first significant result, **`r pct(peeking[[2]][n_days], 1)`** of them would have declared a winning nudge that does nothing.
+
+The simplest protection is the one used here: fix the sample size in advance (section 2) and analyse once at the end. Looking at the data during the test to spot bugs or harm is fine, as long as the result isn't used to decide when to stop. If the team does need to stop early, there are **sequential testing** methods designed for repeated looks [@johari2017; @kohavi2020], but they have to be chosen before the test starts.
+
+## 10. Writing it up
+
+A good A/B test report gives the decision-maker everything needed to judge the result, including the problems:
+
+> **Savings nudge experiment, 1–28 September 2026.** `r format(nrow(ab), big.mark = ",")` users were randomised to the current app or the app with a savings nudge; the primary metric was opening a savings pocket within 30 days. A sample ratio mismatch was found (`r format(sum(ab$group == "treatment"), big.mark = ",")` treatment vs `r format(sum(ab$group == "control"), big.mark = ",")` control, p < 0.001), confined to iOS, so the main analysis uses Android users (n = `r format(nrow(android), big.mark = ",")`). In Android users, the nudge raised opt-in from `r pct(rate_c)` to `r pct(rate_t)`, a difference of `r sprintf("%.1f", diff_pp)` percentage points (95% CI `r sprintf("%.1f", ci_pp[1])` to `r sprintf("%.1f", ci_pp[2])`; relative lift `r pct(lift, 1)`), and the result was similar across all users. Mean rand saved per user rose by R`r round(mean(saved_t) - mean(saved_c))` (95% CI R`r round(boot_ci[1])` to R`r round(boot_ci[2])`), driven by more users starting to save. Uninstalls and complaints were slightly higher with the nudge, but not significantly; the data can't rule out up to `r sprintf("%.2f", unin$hi)` extra uninstalls per 100 users. **Recommendation:** fix the iOS assignment, then roll out the nudge while monitoring uninstalls.
+
+The report states the **design** (randomised, what was measured, when), the **problem found** and how it was handled, the **effect size with its interval**, the **guardrails**, and the **decision**. It doesn't lead with the p-value, and it doesn't mention the Premium segment as a finding.
+
+## Common mistakes
+
+| Mistake | Why it's a problem | Instead |
+|---|---|---|
+| Skipping the sample ratio check | An uneven split means something other than chance chose the groups, and the comparison may be biased | Test the split first; find the cause before trusting the result [@fabijan2019] |
+| Choosing the metric after seeing the results | With several metrics, one will often look good by chance | Name one primary metric before the test |
+| Stopping when the result looks significant | Repeated looks inflate false positives far beyond 5% | Fix the sample size in advance, or use a sequential method [@johari2017] |
+| Reporting only the relative lift | "Up 34%" sounds bigger than "up 2.8 points" | Give the absolute difference, its interval, and the relative lift |
+| Reading a non-significant guardrail as "no harm" | The test may not have the power to see harm | Look at the upper end of the interval; set an acceptable limit in advance |
+| Reporting the best segment | Among several segments, one has the largest difference by chance | Test the interaction; treat segment results as ideas for the next test |
+| Using a t-test without a thought on a skewed outcome | Fine for large samples, misleading for small ones | Check with the bootstrap [@efron1993] |
+
+: Common A/B testing mistakes {#tbl-mistakes}
+
+The statistics in an A/B test are simple. What makes the result trustworthy is everything around them: a plan made in advance, checks before the analysis, and a report that shows the problems as well as the result.
+
+## References
