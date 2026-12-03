@@ -37,7 +37,7 @@ show_table <- function(df, ...) {
 pct <- function(x, accuracy = 0.1) scales::percent(x, accuracy = accuracy)
 ```
 
-An **A/B test** is an experiment: people are split at random into two groups, one group sees the current version of something (A, the **control**) and the other sees a change (B, the **treatment**), and the groups are compared on an outcome decided in advance. Because the split is random, a clear difference between the groups can be put down to the change itself, not to who happened to be in each group. That's what makes it more convincing than comparing users before and after a change.
+An **A/B test** is an experiment in which people are split at random into groups. What each group sees, and what will be measured, is decided before the test starts. Usually there are two groups: one sees the current version of something (A, the **control**) and the other sees a change (B, the **treatment**). Because the split is random, a clear difference between the groups can be put down to the change itself, not to who happened to be in each group. That's what makes it more convincing than comparing users before and after a change.
 
 The statistics for a simple A/B test are a test most people have already met: comparing two proportions. Most of the work, and most of the mistakes, are elsewhere: checking that the split really was random, choosing what to measure, and resisting the temptation to look early or slice the results until something turns up [@kohavi2020]. This article works through all of it on one experiment.
 
