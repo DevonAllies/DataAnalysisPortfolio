@@ -589,7 +589,7 @@ Spearman's rho is about 0.36: a weak-to-moderate positive relationship, very unl
 ::: {.callout-warning}
 ## Correlation is not causation
 
-This association doesn't mean a stronger IGRA response causes more lymphocytes, or the reverse. In this dataset, both are highest in participants with active TB, so TB diagnosis may drive both. A third variable behind an association is called a **confounder**; regression, in Tutorial 5, is one way to account for it.
+This association doesn't mean a stronger IGRA response causes more lymphocytes, or the reverse. In this dataset, both are highest in participants with active TB, so TB diagnosis may drive both. A third variable behind an association is called a **confounder**; regression, in [Tutorial 6](../06-regression-in-r/regression-in-r.qmd), is one way to account for it.
 :::
 
 ## 9. How big is the difference? Effect size and power

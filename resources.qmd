@@ -64,7 +64,7 @@ Goes with: [Tutorial 4: Statistical tests](tutorials/04-statistical-tests-in-r/s
 
 A modern introduction that teaches randomisation and bootstrapping alongside the classical tests.
 
-Goes with: [Tutorial 4: Statistical tests](tutorials/04-statistical-tests-in-r/statistical-tests-in-r.qmd)
+Goes with: [Tutorial 4: Statistical tests](tutorials/04-statistical-tests-in-r/statistical-tests-in-r.qmd) and [Tutorial 6: Regression](tutorials/06-regression-in-r/regression-in-r.qmd)
 :::
 
 ::: {.g-col-12 .g-col-md-6 .pub-card}
@@ -76,7 +76,7 @@ Goes with: [Tutorial 4: Statistical tests](tutorials/04-statistical-tests-in-r/s
 
 A university course book that teaches statistics and R together for biologists, with clear chapters on assumptions, transformations and paired designs.
 
-Goes with: [Tutorial 4: Statistical tests](tutorials/04-statistical-tests-in-r/statistical-tests-in-r.qmd) and [Choosing the right statistics for cytokine data](writing/choosing-statistics-for-cytokine-data/index.qmd)
+Goes with: [Tutorial 4: Statistical tests](tutorials/04-statistical-tests-in-r/statistical-tests-in-r.qmd), [Tutorial 6: Regression](tutorials/06-regression-in-r/regression-in-r.qmd) and [Choosing the right statistics for cytokine data](writing/choosing-statistics-for-cytokine-data/index.qmd)
 :::
 
 ::: {.g-col-12 .g-col-md-6 .pub-card}
@@ -215,6 +215,12 @@ File paths that work from any folder
 #### [reticulate](https://rstudio.github.io/reticulate/) {.resource-title}
 
 Running Python from R
+:::
+
+::: {.g-col-12 .g-col-sm-6 .g-col-lg-4 .resource-card}
+#### [broom](https://broom.tidymodels.org/) {.resource-title}
+
+Model results as tidy tables
 :::
 
 :::

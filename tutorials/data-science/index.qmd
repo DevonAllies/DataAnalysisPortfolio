@@ -52,8 +52,7 @@ tutorial_cards(published(r_track), "Tutorial")
 ```{r}
 #| label: r-upcoming
 #| output: asis
-upcoming(c(6, 7), c(
-  "**Regression**: linear and logistic models, for questions with more than one explanatory variable",
+upcoming(7, c(
   "**Machine learning**: building and evaluating a predictive model in Python"))
 ```
 

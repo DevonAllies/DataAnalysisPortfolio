@@ -1,0 +1,651 @@
+---
+title: "Modelling relationships: linear and logistic regression in R"
+subtitle: "Tutorial 6: fit a line, check it, add more explanatory variables, and model a yes-or-no outcome"
+author: "Devon Allies"
+date: 2026-12-06
+order: 6
+series: data-science
+series-part: 6
+filters:
+  - ../../assets/lua/series.lua
+description: "Linear and logistic regression in R on the cleaned BAL study data: fitting a line with lm(), reading every line of summary(), checking the model with residual plots, adding a group variable to adjust a comparison, testing variables with drop1() and comparing models with AIC, odds ratios from glm(), and how a confounder can make an association disappear."
+categories: [R, Statistics]
+toc-depth: 3   # list the drop1() and AIC parts under section 5 in "On this page"
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+---
+
+::: {.callout-note}
+## What you'll learn
+
+- Fit a straight line to two measurements with `lm()`, and read every line of its output
+- Check whether the model fits, using its residuals, and what to do when it doesn't
+- Add more explanatory variables, including groups, to compare like with like
+- Test each variable as a whole with `drop1()`, and compare models with AIC
+- Model a yes-or-no outcome with logistic regression (`glm()`), and turn its output into odds ratios and probabilities
+- Recognise a confounder: a variable that creates an association, or hides one
+:::
+
+::: {.callout-important appearance="simple"}
+## Simulated data
+
+This tutorial uses the **cleaned** version of the simulated BAL study from [Tutorial 3](../03-clean-data-in-r/clean-data-in-r.qmd), the same files as Tutorials 4 and 5. No row describes a real person, and the results describe the simulation, not real patients.
+
+[Download bal_metadata_clean.csv](../data/bal_metadata_clean.csv){.btn .btn-sm .btn-outline-primary}
+[Download bal_cell_counts_clean.csv](../data/bal_cell_counts_clean.csv){.btn .btn-sm .btn-outline-primary}
+:::
+
+## 1. Set up
+
+The setup is the same as Tutorial 5's, with one new package: **broom** [@robinson2026] turns a model's results into a table you can filter, sort or save. Install it once with `install.packages("broom")`. Everything else in this tutorial is part of base R.
+
+```{r}
+#| label: packages
+library(readr)    # read the CSV files
+library(dplyr)    # data manipulation
+library(ggplot2)  # plots
+library(here)     # file paths from the project root
+library(broom)    # model results as tables
+```
+
+```{r}
+#| label: kable-output
+#| include: false
+# Show R's tables as formatted tables on this page (see tutorials/_kable-output.R)
+source(here::here("tutorials", "_kable-output.R"))
+```
+
+```{r}
+#| label: paths
+#| eval: false
+metadata_path <- here("data", "bal_metadata_clean.csv")
+cells_path    <- here("data", "bal_cell_counts_clean.csv")
+```
+
+```{r}
+#| label: paths-site
+#| echo: false
+# On this website, the files live in tutorials/data/
+metadata_path <- here("tutorials", "data", "bal_metadata_clean.csv")
+cells_path    <- here("tutorials", "data", "bal_cell_counts_clean.csv")
+```
+
+```{r}
+#| label: load
+metadata <- read_csv(metadata_path, show_col_types = FALSE) |>
+  mutate(
+    tb_diagnosis   = factor(tb_diagnosis, levels = c("Control", "LTBI", "Active TB", "Indeterminate")),
+    hiv_status     = factor(hiv_status, levels = c("Negative", "Positive")),
+    smoking_status = factor(smoking_status, levels = c("Never", "Former", "Current"))
+  )
+
+cell_counts <- read_csv(cells_path, show_col_types = FALSE) |>
+  mutate(visit = factor(visit, levels = c("Baseline", "Month3", "Month6", "Month12")))
+
+# One row per participant: their details plus their baseline cell counts
+baseline <- metadata |>
+  inner_join(filter(cell_counts, visit == "Baseline"), by = "pt_id")
+```
+
+Every model in this tutorial uses `baseline`, with one row per person. Regression assumes each row is independent of the others, and several visits from the same person aren't (section 4 comes back to this).
+
+## 2. From tests to models
+
+Tutorials 4 and 5 asked whether groups differ. Regression asks a broader question: **how does one measurement change with others?** It describes the relationship with an equation:
+
+> response = intercept + slope × explanatory variable + error
+
+The **response** is the measurement you want to explain (also called the outcome or dependent variable). The **explanatory variable** is what you explain it with (also called a predictor or independent variable). The **intercept** is the response's expected value when the explanatory variable is 0, the **slope** is how much the response changes for each one-unit increase in the explanatory variable, and the **error** is everything the line doesn't capture: the distance from each point to the line.
+
+The tests you already know are closely related. ANOVA and regression are both special cases of the same kind of model, the general linear model: regression fits a line, and a one-way ANOVA fits a mean to each group [@childs2021, chapter 17]. Fit Tutorial 5's macrophage ANOVA with `lm()`, the function for linear regression, and `anova()` gives the same F value and p-value as `aov()` did:
+
+```{r}
+#| label: tbl-anova-as-lm
+#| tbl-cap: "Tutorial 5's one-way ANOVA, fitted as a linear regression"
+anova(lm(macrophages_abs ~ tb_diagnosis, data = baseline))
+```
+
+What regression adds is the ability to use **measurements** as explanatory variables, not only groups, and to use **several at once**.
+
+## 3. Simple linear regression
+
+::: {.callout-note appearance="simple"}
+## About simple linear regression
+
+**What it does:** finds the straight line that best describes how a numeric response changes with one numeric explanatory variable. "Best" means the line that makes the squared vertical distances from the points to the line as small as possible (least squares) [@cetinkayarundel2024, chapter 7].
+
+**Use it when:** both measurements are numbers, you want to describe or predict one from the other, and a straight line is a reasonable description (check with a scatter plot first).
+
+**Assumptions:** the relationship is roughly a straight line; observations are independent; the spread of the points around the line is similar all along it; and the distances from the line (the residuals) are roughly normal [@childs2021, section 22.2]. Section 4 shows how to check them.
+
+**In R:** `model <- lm(response ~ explanatory, data = ...)`, then `summary(model)`.
+
+**Read more:** chapters [7](https://openintrostat.github.io/ims/model-slr.html) and [24](https://openintrostat.github.io/ims/inf-model-slr.html) of @cetinkayarundel2024, and chapters [15](https://dzchilds.github.io/stats-for-bio/relationships-and-regression.html) and [16](https://dzchilds.github.io/stats-for-bio/simple-regression-in-r.html) of @childs2021.
+:::
+
+**Question:** during a bronchoscopy, a volume of saline (PBS) is put into the lung and then drawn back out, and only part of it comes back. How much more comes back for each extra millilitre put in? `vol_pbs_in_ml` is the volume put in and `vol_pbs_out_ml` the volume recovered. Plot them first:
+
+```{r}
+#| label: fig-recovery
+#| fig-cap: "Volume of saline recovered against volume put in, at each participant's baseline bronchoscopy. The volumes put in were set in steps of 20 ml, so the points are spread sideways a little to show how many there are. The line is the fitted regression, with its 95% confidence band."
+#| fig-height: 4
+ggplot(baseline, aes(vol_pbs_in_ml, vol_pbs_out_ml)) +
+  geom_point(position = position_jitter(width = 3, height = 0, seed = 1),   # seed: the same spread every time
+             alpha = 0.3, na.rm = TRUE) +
+  geom_smooth(method = "lm", formula = y ~ x, colour = "#0F4C5C", na.rm = TRUE) +
+  labs(x = "Saline put in (ml)", y = "Saline recovered (ml)") +
+  theme_minimal()
+```
+
+The points rise in a roughly straight line, so a linear model is a sensible start. `geom_smooth(method = "lm")` drew the line; now fit it, and look at the result:
+
+```{r}
+#| label: recovery-model
+recovery_model <- lm(vol_pbs_out_ml ~ vol_pbs_in_ml, data = baseline)
+summary(recovery_model)
+```
+
+```{r}
+#| label: recovery-numbers
+#| include: false
+rs <- summary(recovery_model)
+rc <- coef(rs)
+slope <- rc["vol_pbs_in_ml", "Estimate"]
+ci <- confint(recovery_model)
+n_missing_rec <- length(recovery_model$na.action)
+stopifnot(rc["(Intercept)", "Pr(>|t|)"] > 0.05, rc["vol_pbs_in_ml", "Pr(>|t|)"] < 0.001,
+          abs(slope - 0.55) < 0.01, rs$r.squared > 0.6, rs$r.squared < 0.7)
+```
+
+**Reading the output, from the top:**
+
+- `Call:` repeats the model you fitted. The `~` reads "explained by": recovered volume explained by volume put in.
+- `Residuals:` summarises the **residuals**, each point's vertical distance from the line (observed minus predicted). The median is close to 0 and the quartiles (`1Q`, `3Q`) are about the same size either side of it, which is what you'd hope for: the line runs through the middle of the points.
+- `Coefficients:` is the heart of the output, with one row per term in the equation:
+  - `Estimate` is the fitted value. The `vol_pbs_in_ml` row is the **slope**: each extra millilitre put in returns about `r sprintf("%.2f", slope)` ml, so roughly `r scales::percent(slope)` of the saline comes back. The `(Intercept)` row is the predicted volume recovered when nothing is put in, `r sprintf("%.1f", rc["(Intercept)", "Estimate"])` ml. Nobody puts 0 ml in, so here the intercept is only where the line crosses the axis, not a result to interpret.
+  - `Std. Error` is the standard error: how much the estimate would vary from sample to sample.
+  - `t value` is the estimate divided by its standard error, and `Pr(>|t|)` its p-value, testing whether the true value could be 0. For the slope, p is far below 0.05: recovered volume clearly depends on volume put in. For the intercept, p = `r round(rc["(Intercept)", "Pr(>|t|)"], 2)`: no evidence the line doesn't pass through 0, which makes sense physically.
+  - The stars after each p-value are explained by the `Signif. codes` line (`***` is below 0.001).
+- `Residual standard error:` the typical distance of a point from the line, in the response's units: about `r round(rs$sigma)` ml. It's on `r rs$df[2]` **degrees of freedom**, the number of people used minus the two estimated values (intercept and slope).
+- `(26 observations deleted due to missingness)`: the `r n_missing_rec` people with no recorded recovered volume were left out. `lm()` drops any row with a missing value in the model's variables, without asking, so always check this line.
+- `Multiple R-squared:` the share of the variation in the response that the model explains, from 0 to 1. Here `r sprintf("%.2f", rs$r.squared)`: the volume put in explains about `r scales::percent(rs$r.squared)` of the person-to-person variation in volume recovered. `Adjusted R-squared` is the same idea with a penalty for each extra explanatory variable, for comparing models of different sizes (section 5).
+- `F-statistic:` tests whether the model as a whole explains anything. With one explanatory variable, its p-value is the same as the slope's.
+
+The estimates are more useful with their **confidence intervals**:
+
+```{r}
+#| label: tbl-recovery-ci
+#| tbl-cap: "95% confidence intervals for the intercept and slope"
+confint(recovery_model)
+```
+
+The slope's interval runs from `r sprintf("%.2f", ci["vol_pbs_in_ml", 1])` to `r sprintf("%.2f", ci["vol_pbs_in_ml", 2])`: with 95% confidence, between `r scales::percent(ci["vol_pbs_in_ml", 1])` and `r scales::percent(ci["vol_pbs_in_ml", 2])` of each extra millilitre comes back. The intercept's interval includes 0.
+
+`summary()` prints text for reading. To work with the results (filter them, plot them, save them to a file), `broom::tidy()` gives the same coefficients as a table, and `conf.int = TRUE` adds the intervals:
+
+```{r}
+#| label: tbl-recovery-tidy
+#| tbl-cap: "The recovery model's coefficients from broom::tidy()"
+tidy(recovery_model, conf.int = TRUE)
+```
+
+The columns match `summary()`: `estimate`, `std.error`, `statistic` (the t value), `p.value`, and the interval in `conf.low` and `conf.high`. `glance(recovery_model)` gives the one-row summary of the whole model (R², residual standard error, F, and more).
+
+**Predicting from the model.** `predict()` uses the line to estimate the response for new values. For 100 ml put in:
+
+```{r}
+#| label: tbl-recovery-predict
+#| tbl-cap: "Predicted volume recovered when 100 ml is put in: the average (confidence interval) and one bronchoscopy (prediction interval)"
+new_volume <- tibble(vol_pbs_in_ml = 100)
+rbind(
+  average    = predict(recovery_model, new_volume, interval = "confidence"),
+  individual = predict(recovery_model, new_volume, interval = "prediction")
+)
+```
+
+```{r}
+#| label: predict-numbers
+#| include: false
+pc <- predict(recovery_model, new_volume, interval = "confidence")
+pp <- predict(recovery_model, new_volume, interval = "prediction")
+```
+
+Both rows have the same prediction (`fit`), about `r round(pc[1, "fit"])` ml, but different intervals (`lwr` to `upr`). The **confidence interval** (`r round(pc[1, "lwr"])` to `r round(pc[1, "upr"])` ml) is for the **average** volume recovered over many bronchoscopies with 100 ml put in. The **prediction interval** (`r round(pp[1, "lwr"])` to `r round(pp[1, "upr"])` ml) is for **one** bronchoscopy, and it's much wider, because single procedures vary around the average. Use the prediction interval when the question is about the next patient.
+
+## 4. Checking the model
+
+The numbers in `summary()` are only trustworthy if the model's assumptions hold, and the way to check is to look at the **residuals** [@childs2021, chapters 22–23]. `broom::augment()` adds each row's fitted value (`.fitted`) and residual (`.resid`) to the data, ready to plot:
+
+```{r}
+#| label: fig-residuals
+#| fig-cap: "Residuals against fitted values for the recovery model. Each point is one person; the dashed line is zero, where the model's prediction is exactly right."
+#| fig-height: 3.5
+recovery_fit <- augment(recovery_model)
+
+ggplot(recovery_fit, aes(.fitted, .resid)) +
+  geom_point(position = position_jitter(width = 1.5, height = 0, seed = 1), alpha = 0.3) +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  labs(x = "Fitted value: predicted volume recovered (ml)", y = "Residual (ml)") +
+  theme_minimal()
+```
+
+**How to read a residual plot.** If the model fits, the points form an even horizontal band around zero, with no pattern. Three things to look for:
+
+- **A curve** (residuals mostly above zero at both ends and below in the middle, or the reverse): the relationship isn't a straight line.
+- **A funnel** (the band gets wider or narrower from left to right): the spread isn't constant.
+- **A few points far from the rest**: possible outliers, worth checking for data-entry errors.
+
+There's no curve here: the band is centred on zero all the way along. But it **fans out**: the residuals spread further from zero as the volume grows. Measure the spread at each volume put in:
+
+```{r}
+#| label: tbl-residual-spread
+#| tbl-cap: "Spread of the residuals at each volume put in"
+recovery_fit |>
+  group_by(vol_pbs_in_ml) |>
+  summarise(n = n(), sd_residual = sd(.resid))
+```
+
+```{r}
+#| label: spread-numbers
+#| include: false
+spread <- recovery_fit |> group_by(vol_pbs_in_ml) |> summarise(s = sd(.resid))
+stopifnot(spread$s[6] / spread$s[1] > 2)
+```
+
+The standard deviation of the residuals is about `r round(spread$s[6] / spread$s[1], 1)` times larger at 160 ml than at 60 ml. That makes sense: if a similar **share** of the saline comes back each time, the variation in millilitres grows with the amount put in.
+
+**Does it matter?** The slope itself is still a fair estimate of the average relationship. But the standard errors, p-values and intervals assume the same spread everywhere, so they're not quite right: the prediction interval in section 3 is too wide at small volumes and too narrow at large ones.
+
+**The fix: take logs.** When the spread grows in proportion to the size of the values, modelling the **logarithms** of both variables often evens it out [@childs2021, chapter 24]:
+
+```{r}
+#| label: tbl-log-model
+#| tbl-cap: "Coefficients of the model on the log scale"
+log_recovery_model <- lm(log(vol_pbs_out_ml) ~ log(vol_pbs_in_ml), data = baseline)
+tidy(log_recovery_model, conf.int = TRUE)
+```
+
+```{r}
+#| label: tbl-log-spread
+#| tbl-cap: "Spread of the residuals on the log scale, at each volume put in"
+augment(log_recovery_model) |>
+  mutate(vol_pbs_in_ml = round(exp(`log(vol_pbs_in_ml)`))) |>   # back from the log scale, for grouping
+  group_by(vol_pbs_in_ml) |>
+  summarise(n = n(), sd_residual = sd(.resid))
+```
+
+```{r}
+#| label: log-numbers
+#| include: false
+lc <- tidy(log_recovery_model, conf.int = TRUE)
+log_slope <- lc$estimate[2]
+log_spread <- augment(log_recovery_model) |>
+  mutate(v = round(exp(`log(vol_pbs_in_ml)`))) |> group_by(v) |> summarise(s = sd(.resid))
+stopifnot(abs(log_slope - 1) < 0.05, lc$conf.low[2] < 1, lc$conf.high[2] > 1,
+          max(log_spread$s) / min(log_spread$s) < 1.3)
+```
+
+On the log scale, the spread is about the same at every volume (@tbl-log-spread), so the assumption now holds. The slope is close to 1 (`r sprintf("%.2f", log_slope)`, 95% CI `r sprintf("%.2f", lc$conf.low[2])` to `r sprintf("%.2f", lc$conf.high[2])`), and a slope of 1 on the log scale means the volume recovered is **proportional** to the volume put in: a fixed share comes back, whatever the volume. That share is `exp()` of the intercept, `r scales::percent(exp(lc$estimate[1]))`, close to the `r scales::percent(slope)` from section 3. The two models agree on the answer; the log model also gets the uncertainty right.
+
+::: {.callout-tip}
+## The four plots from `plot()`
+
+`plot(recovery_model)` draws R's standard diagnostic plots, one after another (press Enter in the console, or click through the Plots pane, to see each). The first, *Residuals vs Fitted*, is the plot above. *Q-Q Residuals* checks normality: the points should follow the diagonal line. *Scale-Location* shows the funnel more clearly. *Residuals vs Leverage* flags points with an unusually large influence on the line. Chapter [23](https://dzchilds.github.io/stats-for-bio/regression-diagnostics.html) of @childs2021 walks through each one.
+:::
+
+**Independence** can't be seen in a residual plot: it comes from how the data was collected. Each person here contributes one row. If you used every visit, each person would appear up to four times, and their rows would be more alike than rows from different people, which `lm()` would treat as extra, independent information. Repeated measurements need models built for them, such as mixed models, which are beyond this tutorial.
+
+## 5. More than one explanatory variable
+
+Real questions rarely involve one variable. **Multiple regression** puts several explanatory variables in one model, and each coefficient then describes the effect of that variable **with the others held constant**: comparing like with like [@cetinkayarundel2024, chapter 8].
+
+**Question:** Tutorial 5 found that LTBI and controls didn't differ in absolute macrophage count. But BAL samples vary a lot in how many cells they contain (`total_cells`), and a person with more cells in their sample will tend to have more macrophages, whatever their diagnosis. Do the groups differ **for samples with the same number of cells**?
+
+A group variable in a model needs a little explanation first. `lm()` can't multiply a slope by "LTBI", so it turns a factor into **indicator** (dummy) variables: one per group except the first, each 1 for that group's rows and 0 otherwise. The first level of the factor, here `Control` (set in the `load` chunk), is the **reference group**, and each group's coefficient is its difference from the reference.
+
+The total cell counts run into the millions, so a slope per single cell would be a tiny number. Rescale to millions of cells first, so the slope means something:
+
+```{r}
+#| label: macrophage-model
+baseline <- baseline |>
+  mutate(total_cells_millions = total_cells / 1e6)
+
+macrophage_model <- lm(macrophages_abs ~ total_cells_millions + tb_diagnosis, data = baseline)
+```
+
+```{r}
+#| label: tbl-macrophage-model
+#| tbl-cap: "Absolute macrophage count explained by total cells in the sample and diagnosis group"
+tidy(macrophage_model, conf.int = TRUE)
+```
+
+```{r}
+#| label: macrophage-numbers
+#| include: false
+mc <- tidy(macrophage_model, conf.int = TRUE)
+mrow <- function(term, col) mc[[col]][mc$term == term]
+tukey5 <- TukeyHSD(aov(macrophages_abs ~ tb_diagnosis, data = baseline))$tb_diagnosis
+group_only <- lm(macrophages_abs ~ tb_diagnosis, data = baseline)
+fair <- lm(macrophages_abs ~ tb_diagnosis, data = model.frame(macrophage_model))   # same people as the full model
+stopifnot(tukey5["LTBI-Control", "p adj"] > 0.05,
+          mrow("tb_diagnosisLTBI", "p.value") < 0.01, mrow("tb_diagnosisLTBI", "estimate") < 0,
+          mrow("tb_diagnosisActive TB", "p.value") < 0.001,
+          sigma(macrophage_model) < sigma(fair) / 2)
+```
+
+**Reading the table:** each row is one term, with the same columns as in section 3.
+
+- `(Intercept)`: the predicted count for the reference group (controls) with **zero** cells in the sample. As in section 3, it's where the line crosses the axis, not a result.
+- `total_cells_millions`: within any one diagnosis group, each extra million cells in the sample goes with about `r format(round(mrow("total_cells_millions", "estimate"), -2), big.mark = ",")` more macrophages.
+- `tb_diagnosisLTBI`, `tb_diagnosisActive TB` and `tb_diagnosisIndeterminate`: each group's difference from **controls**, for samples with the same total cell count. R names each one by pasting the variable name and the group together.
+
+The LTBI row is the interesting one. Once total cells are in the model, people with LTBI have about `r format(round(-mrow("tb_diagnosisLTBI", "estimate"), -2), big.mark = ",")` **fewer** macrophages than controls (95% CI `r format(round(-mrow("tb_diagnosisLTBI", "conf.high"), -2), big.mark = ",")` to `r format(round(-mrow("tb_diagnosisLTBI", "conf.low"), -2), big.mark = ",")` fewer, p = `r signif(mrow("tb_diagnosisLTBI", "p.value"), 2)`), a difference Tutorial 5's Tukey test couldn't detect (adjusted p = `r round(tukey5["LTBI-Control", "p adj"], 2)`).
+
+Why the change? Much of the person-to-person variation in macrophage count comes from how many cells were in the sample. Fitted with diagnosis alone, that variation is all noise, and a small group difference is lost in it. With total cells in the model, it's explained, and the typical distance from the model (the residual standard error) falls from about `r format(round(sigma(fair), -2), big.mark = ",")` to `r format(round(sigma(macrophage_model), -2), big.mark = ",")`. The comparison becomes much more precise. A model that compares groups while adjusting for a measurement like this is also called **ANCOVA**, analysis of covariance [@childs2021, chapter 28].
+
+This also fits Tutorial 5's other result: controls and LTBI **did** differ in macrophage **percentage**, the share of the cells that are macrophages, which is another way of allowing for the number of cells.
+
+::: {.callout-tip}
+## Changing the reference group
+
+To compare every group with active TB instead, change the factor's first level: `mutate(tb_diagnosis = relevel(tb_diagnosis, ref = "Active TB"))`, then refit. The model is the same; only the comparisons shown change.
+:::
+
+**Does adding a variable help?** Compare the two models with `anova()`. It tests whether the bigger model explains significantly more than the smaller one. Both must be fitted to the **same rows**, so the smaller model below uses `model.frame(macrophage_model)`, the rows the bigger model kept after dropping missing values:
+
+```{r}
+#| label: tbl-compare-models
+#| tbl-cap: "Does adding total cells improve on diagnosis alone?"
+anova(fair, macrophage_model)
+```
+
+Each row is one model: `Res.Df` its residual degrees of freedom and `RSS` its residual sum of squares (the variation left unexplained). The second row tests the difference: adding total cells (`Df` 1) removes most of the unexplained variation (`Sum of Sq`), and the p-value (`Pr(>F)`) is far below 0.05. Adjusted R² tells the same story: `r sprintf("%.2f", glance(fair)$adj.r.squared)` with diagnosis alone, `r sprintf("%.2f", glance(macrophage_model)$adj.r.squared)` with total cells added.
+
+Adding variables doesn't always help. Every extra variable costs a degree of freedom and makes the model harder to read, and a variable that explains nothing only adds noise. Choose explanatory variables for a reason you could state **before** seeing the data, not by trying every combination and keeping the ones with small p-values.
+
+### Testing a whole variable with `drop1()`
+
+@tbl-macrophage-model has three rows for diagnosis, each comparing one group with controls. It doesn't answer the simpler question: **does diagnosis matter at all**, once total cells are in the model? `drop1()` answers it for every variable at once. It takes each variable out of the model in turn, refits, and tests how much worse the model gets:
+
+```{r}
+#| label: tbl-drop1-macrophage
+#| tbl-cap: "drop1(): what each variable adds to the macrophage model, given the other"
+drop1(macrophage_model, test = "F")
+```
+
+```{r}
+#| label: drop1-numbers
+#| include: false
+d1 <- drop1(macrophage_model, test = "F")
+stopifnot(d1["tb_diagnosis", "Df"] == 3, all(d1[["Pr(>F)"]][-1] < 0.001))
+```
+
+**Reading the table:** the `<none>` row is the full model; each row below it is the model **without** that variable.
+
+- `Df` is how many coefficients the variable uses: 1 for total cells, 3 for diagnosis (one for each group other than controls). The test covers all three diagnosis coefficients together.
+- `Sum of Sq` is how much unexplained variation the variable removes, and `RSS` the unexplained variation left when it's dropped.
+- `F value` and `Pr(>F)` test whether dropping the variable makes the model significantly worse, the same test as `anova(smaller, bigger)`. Both variables matter: dropping either makes the model far worse.
+- `AIC` is explained in the next part. For `lm()` models, `drop1()` calculates it in a way that leaves out a constant, so its values differ from `AIC()`'s; compare them only within the same table.
+
+Without `test = "F"`, `drop1()` shows only the AIC column. For a logistic regression, use `test = "Chisq"` (section 7).
+
+### Comparing models with AIC
+
+`anova()` and `drop1()` compare a model with a smaller version of itself. The **Akaike information criterion** (AIC) can also compare models where neither is a smaller version of the other, such as one with diagnosis and one with smoking instead. It balances how well a model fits against how many coefficients it uses: each extra coefficient has to improve the fit enough to pay for itself. **Lower is better**, and models within about 2 of the lowest AIC have substantial support too [@burnham2004]. AIC only compares models fitted to the **same rows** of the same response, and the number itself means nothing on its own. `AIC(model1, model2)` lists them side by side; section 7 uses it.
+
+## 6. Logistic regression: a yes-or-no outcome
+
+Linear regression needs a numeric response. Many questions have a **yes-or-no** outcome instead: abnormal chest X-ray or not, TB or not. A straight line would predict values below 0 or above 1, which can't be probabilities. **Logistic regression** solves this by modelling the **log-odds** of the outcome instead of the outcome itself [@cetinkayarundel2024, chapter 9].
+
+::: {.callout-note appearance="simple"}
+## About logistic regression
+
+**Odds first:** the odds of an event are its probability divided by the probability that it doesn't happen. A probability of 0.75 is odds of 0.75 / 0.25 = 3 ("3 to 1"); a probability of 0.5 is odds of 1.
+
+**What it does:** fits a straight line to the **log** of the odds. Each coefficient is the change in log-odds for a one-unit increase in that variable. Those are hard to picture, so take `exp()` of each coefficient: that gives an **odds ratio**, how many times the odds are multiplied for each one-unit increase [@sperandei2014]. An odds ratio of 1 means no association; above 1, the odds rise; below 1, they fall.
+
+**Use it when:** the response has two outcomes, coded as 0 and 1 (or `FALSE` and `TRUE`).
+
+**Assumptions:** independent observations; the log-odds change in a straight line with each numeric explanatory variable; and enough of both outcomes for the number of variables in the model.
+
+**In R:** `glm(outcome ~ explanatory, family = binomial, data = ...)`. `glm()` fits **generalised** linear models, and `family = binomial` makes it a logistic regression. Without the `family`, `glm()` fits an ordinary linear regression.
+
+**Read more:** chapters [9](https://openintrostat.github.io/ims/model-logistic.html) and [26](https://openintrostat.github.io/ims/inf-model-logistic.html) of @cetinkayarundel2024, and @sperandei2014, a short, free paper on reading logistic regression results.
+:::
+
+**Question:** are higher neutrophil percentages in the BAL sample linked to an abnormal chest X-ray? Tutorial 5 grouped every X-ray finding other than "Normal" as abnormal; do the same, as a 0/1 column:
+
+```{r}
+#| label: cxr-outcome
+baseline <- baseline |>
+  mutate(abnormal_cxr = as.integer(cxr_finding != "Normal"))   # 1 = abnormal, 0 = normal
+
+cxr_model <- glm(abnormal_cxr ~ neutrophils_percent, family = binomial, data = baseline)
+summary(cxr_model)
+```
+
+```{r}
+#| label: cxr-numbers
+#| include: false
+cs <- coef(summary(cxr_model))
+or1 <- exp(coef(cxr_model))[["neutrophils_percent"]]
+or1_ci <- exp(confint(cxr_model))["neutrophils_percent", ]
+n_missing_cxr <- length(cxr_model$na.action)
+stopifnot(cs["neutrophils_percent", "Pr(>|z|)"] < 0.001, or1 > 1.2, or1 < 1.35)
+```
+
+**Reading the output.** It looks like `lm()`'s, with some differences:
+
+- `Coefficients:` the same layout, but on the **log-odds** scale. The neutrophil coefficient, `r sprintf("%.3f", cs["neutrophils_percent", "Estimate"])`, is the change in the log-odds of an abnormal X-ray for each extra percentage point of neutrophils. It's positive, so the odds rise. The test uses a `z value` rather than a t value, and `Pr(>|z|)` is its p-value.
+- `(Dispersion parameter for binomial family taken to be 1)`: a fixed part of logistic regression; you can ignore it.
+- `Null deviance` and `Residual deviance`: how badly a model with no explanatory variables, and this model, fit the data. Lower is better, and the drop from one to the other is what the neutrophil percentage explains. `AIC` is used to compare models fitted to the same rows (lower is better; section 5).
+- `Number of Fisher Scoring iterations`: how many steps R took to fit the model. Small numbers are normal.
+- `(12 observations deleted due to missingness)`: as with `lm()`, the `r n_missing_cxr` people without a neutrophil percentage were left out.
+
+The **odds ratios**, with their confidence intervals, are what to report:
+
+```{r}
+#| label: tbl-cxr-or
+#| tbl-cap: "Odds ratio for an abnormal chest X-ray per percentage point of neutrophils, with 95% confidence interval"
+exp(cbind(odds_ratio = coef(cxr_model), confint(cxr_model)))
+```
+
+Each extra percentage point of neutrophils multiplies the odds of an abnormal X-ray by about `r sprintf("%.2f", or1)` (95% CI `r sprintf("%.2f", or1_ci[1])` to `r sprintf("%.2f", or1_ci[2])`). The `(Intercept)` row is the odds for someone with 0% neutrophils; like a linear model's intercept, it's rarely the result of interest. `tidy(cxr_model, exponentiate = TRUE, conf.int = TRUE)` gives the same odds ratios as a table.
+
+**Probabilities** are easier to explain to most readers than odds. `predict(..., type = "response")` turns the model's log-odds back into probabilities:
+
+```{r}
+#| label: tbl-cxr-predict
+#| tbl-cap: "Predicted probability of an abnormal chest X-ray at three neutrophil percentages"
+tibble(neutrophils_percent = c(2, 10, 20)) |>
+  mutate(probability_abnormal = predict(cxr_model, newdata = pick(everything()), type = "response"))
+```
+
+`pick(everything())` hands the rows of the table being built to `predict()` as its new data. The odds ratio is the same at every neutrophil percentage, but the change in **probability** isn't: logistic regression's curve is steepest in the middle and flattens towards 0 and 1.
+
+```{r}
+#| label: fig-cxr-curve
+#| fig-cap: "Abnormal chest X-ray (1) or normal (0) against neutrophil percentage, with the logistic regression's fitted probability. The points are spread vertically a little so overlapping ones show."
+#| fig-height: 3.5
+ggplot(baseline, aes(neutrophils_percent, abnormal_cxr)) +
+  geom_point(position = position_jitter(width = 0, height = 0.04, seed = 1), alpha = 0.25, na.rm = TRUE) +
+  geom_smooth(method = "glm", method.args = list(family = binomial), formula = y ~ x,
+              colour = "#0F4C5C", na.rm = TRUE) +
+  labs(x = "Neutrophils (% of BAL cells)", y = "Abnormal chest X-ray") +
+  theme_minimal()
+```
+
+## 7. Confounding: when an association isn't what it seems
+
+The neutrophil result looks convincing: a small p-value and a clear curve. But Tutorials 4 and 5 found that people with **active TB** have much higher neutrophil percentages **and** many more abnormal X-rays. Is the neutrophil percentage telling us anything about the X-ray, or is it standing in for diagnosis?
+
+A variable associated with both the explanatory variable and the response is a **confounder** [@cetinkayarundel2024, section 2.2.1], and putting it in the model is one way to account for it [@sperandei2014]. Add diagnosis:
+
+```{r}
+#| label: tbl-cxr-adjusted
+#| tbl-cap: "Odds ratios for an abnormal chest X-ray, with neutrophil percentage and diagnosis in the same model"
+cxr_adjusted <- glm(abnormal_cxr ~ neutrophils_percent + tb_diagnosis, family = binomial, data = baseline)
+tidy(cxr_adjusted, exponentiate = TRUE, conf.int = TRUE)
+```
+
+```{r}
+#| label: adjusted-numbers
+#| include: false
+ac <- tidy(cxr_adjusted, exponentiate = TRUE, conf.int = TRUE)
+arow <- function(term, col) ac[[col]][ac$term == term]
+stopifnot(arow("neutrophils_percent", "p.value") > 0.05, arow("neutrophils_percent", "conf.low") < 1,
+          arow("neutrophils_percent", "conf.high") > 1, arow("tb_diagnosisActive TB", "p.value") < 0.001,
+          arow("tb_diagnosisLTBI", "p.value") > 0.05)
+```
+
+```{r}
+#| label: tbl-cxr-before-after
+#| tbl-cap: "The neutrophil odds ratio before and after adding diagnosis to the model"
+bind_rows(
+  `Neutrophils only`            = tidy(cxr_model, exponentiate = TRUE, conf.int = TRUE),
+  `Neutrophils and diagnosis`   = tidy(cxr_adjusted, exponentiate = TRUE, conf.int = TRUE),
+  .id = "model"
+) |>
+  filter(term == "neutrophils_percent") |>
+  select(model, odds_ratio = estimate, conf.low, conf.high, p.value)
+```
+
+**Reading the tables:** `exponentiate = TRUE` makes `tidy()` show odds ratios rather than log-odds. In @tbl-cxr-adjusted, the diagnosis rows compare each group's odds with controls', for people with the same neutrophil percentage: the odds of an abnormal X-ray are about `r round(arow("tb_diagnosisActive TB", "estimate"))` times higher in active TB. The intervals for active TB are wide because only a few people with active TB had a normal X-ray, so there's less information about that comparison.
+
+The neutrophil odds ratio falls from `r sprintf("%.2f", or1)` to `r sprintf("%.2f", arow("neutrophils_percent", "estimate"))`, and its interval now includes 1 (p = `r round(arow("neutrophils_percent", "p.value"), 2)`). **Among people with the same diagnosis, neutrophil percentage tells you nothing more about the X-ray.** In this simulated data, the association in section 6 came entirely through diagnosis: active TB raises both, so they rise together.
+
+`drop1()` tests each variable as a whole. For a logistic regression, `test = "Chisq"` gives a **likelihood-ratio test**, which compares how well the model fits with and without each variable:
+
+```{r}
+#| label: tbl-drop1-cxr
+#| tbl-cap: "drop1(): what each variable adds to the adjusted chest X-ray model, given the other"
+drop1(cxr_adjusted, test = "Chisq")
+```
+
+```{r}
+#| label: drop1-cxr-numbers
+#| include: false
+d2 <- drop1(cxr_adjusted, test = "Chisq")
+stopifnot(d2["neutrophils_percent", "Pr(>Chi)"] > 0.05, d2["tb_diagnosis", "Pr(>Chi)"] < 0.001)
+```
+
+The columns follow `lm()`'s version, with **deviance** (how badly the model fits; lower is better) in place of the sums of squares. `LRT` is the likelihood-ratio statistic, the rise in deviance when the variable is dropped, and `Pr(>Chi)` its p-value. Dropping neutrophils barely changes the deviance (p = `r round(d2["neutrophils_percent", "Pr(>Chi)"], 2)`); dropping diagnosis makes the fit much worse (p `r if (d2["tb_diagnosis", "Pr(>Chi)"] < 0.001) "< 0.001"`), and that one test covers all three diagnosis groups.
+
+AIC can now compare the models directly, including two where neither is a smaller version of the other: neutrophils alone against diagnosis alone. All three are fitted to the same people (the `stopifnot()` in the code checks it):
+
+```{r}
+#| label: tbl-cxr-aic
+#| tbl-cap: "AIC for three models of an abnormal chest X-ray, fitted to the same people"
+cxr_diagnosis <- glm(abnormal_cxr ~ tb_diagnosis, family = binomial, data = model.frame(cxr_adjusted))
+stopifnot(nobs(cxr_model) == nobs(cxr_diagnosis), nobs(cxr_diagnosis) == nobs(cxr_adjusted))
+
+AIC(cxr_model, cxr_diagnosis, cxr_adjusted)
+```
+
+```{r}
+#| label: aic-numbers
+#| include: false
+aic <- AIC(cxr_model, cxr_diagnosis, cxr_adjusted)
+stopifnot(which.min(aic$AIC) == 2, aic["cxr_adjusted", "AIC"] - aic["cxr_diagnosis", "AIC"] < 2,
+          aic["cxr_model", "AIC"] - aic["cxr_diagnosis", "AIC"] > 10)
+```
+
+`df` is the number of coefficients in each model. **Diagnosis alone has the lowest AIC** (`r sprintf("%.1f", aic["cxr_diagnosis", "AIC"])`), far below neutrophils alone (`r sprintf("%.1f", aic["cxr_model", "AIC"])`): diagnosis explains the X-rays much better than neutrophils do. Adding neutrophils to diagnosis **raises** the AIC slightly (`r sprintf("%.1f", aic["cxr_adjusted", "AIC"])`): the extra coefficient doesn't improve the fit enough to pay for itself. That's the same conclusion as the odds ratios and `drop1()`, from a third direction.
+
+Confounding can work the other way too, **hiding** a real association until the confounder is in the model. Section 5 showed a version of this: the LTBI difference was there all along, hidden by the variation in total cells.
+
+::: {.callout-warning}
+## Adjusting is a decision, not a search
+
+Which variables to adjust for depends on what you know about how the data came about, so decide it before the analysis. A variable that is a **result** of the explanatory variable, rather than a cause of both, shouldn't be adjusted for: it can remove the very effect you're trying to measure. Trying variables in and out until a p-value crosses 0.05 has the same problem as running many tests (Tutorial 5). The same goes for `step()`, which adds and drops variables automatically by AIC: searching forwards and backwards can end with different models, the estimates are biased, and the p-values look more convincing than they should, because they don't allow for the many tests behind the search [@whittingham2006]. Use AIC to compare a few models you chose for a reason, not to search through all of them.
+:::
+
+## 8. Report a result
+
+Report the model, what was adjusted for, the estimate in meaningful units with its confidence interval, and the number of people included:
+
+> In a linear regression of saline volume recovered on volume instilled (n = `r nobs(recovery_model)`), each additional millilitre instilled returned `r sprintf("%.2f", slope)` ml (95% CI `r sprintf("%.2f", ci["vol_pbs_in_ml", 1])` to `r sprintf("%.2f", ci["vol_pbs_in_ml", 2])`; R² = `r sprintf("%.2f", rs$r.squared)`). The residual spread increased with volume, so the model was refitted on the log scale, where recovered volume was proportional to instilled volume (slope `r sprintf("%.2f", log_slope)`, 95% CI `r sprintf("%.2f", lc$conf.low[2])` to `r sprintf("%.2f", lc$conf.high[2])`).
+
+> Higher BAL neutrophil percentages were associated with an abnormal chest X-ray (logistic regression, n = `r nobs(cxr_model)`; odds ratio `r sprintf("%.2f", or1)` per percentage point, 95% CI `r sprintf("%.2f", or1_ci[1])` to `r sprintf("%.2f", or1_ci[2])`), but not after adjustment for TB diagnosis (odds ratio `r sprintf("%.2f", arow("neutrophils_percent", "estimate"))`, 95% CI `r sprintf("%.2f", arow("neutrophils_percent", "conf.low"))` to `r sprintf("%.2f", arow("neutrophils_percent", "conf.high"))`).
+
+- Say which variables were in the model, and why they were chosen.
+- Give estimates with confidence intervals, not only p-values.
+- Say how the assumptions were checked, and what you did about any that failed.
+
+## Quick reference
+
+| Task | R code |
+|---|---|
+| Fit a linear regression | `model <- lm(y ~ x, data = d)` |
+| Read the results | `summary(model)` |
+| Confidence intervals | `confint(model)` |
+| Results as a table | `broom::tidy(model, conf.int = TRUE)` |
+| Whole-model summary (R², σ) | `broom::glance(model)` |
+| Fitted values and residuals | `broom::augment(model)` |
+| Diagnostic plots | `plot(model)` |
+| Predict for new values | `predict(model, newdata, interval = "prediction")` |
+| Several explanatory variables | `lm(y ~ x1 + x2 + group, data = d)` |
+| Change the reference group | `relevel(factor, ref = "Group")` |
+| Compare two models (same rows) | `anova(smaller, bigger)` |
+| Test each variable as a whole | `drop1(model, test = "F")`; logistic: `test = "Chisq"` |
+| Compare models by AIC (same rows) | `AIC(model1, model2)` |
+| Fit a logistic regression | `glm(y01 ~ x, family = binomial, data = d)` |
+| Odds ratios with intervals | `exp(cbind(coef(m), confint(m)))` or `tidy(m, exponentiate = TRUE, conf.int = TRUE)` |
+| Predicted probabilities | `predict(m, newdata, type = "response")` |
+
+: Quick reference: regression in R {#tbl-quick-reference}
+
+## Common pitfalls
+
+| Problem | Symptom | Fix |
+|---|---|---|
+| Interpreting the intercept when 0 is impossible | "At 0 ml put in, −0.6 ml comes back" | Treat it as where the line crosses the axis, or centre the explanatory variable |
+| Not checking the residuals | Intervals and p-values that don't mean what they say | Plot residuals against fitted values before reporting |
+| Rows silently dropped for missing values | Fewer people than expected | Read the "observations deleted" line; report the n used |
+| Repeated visits treated as independent people | Standard errors too small, p-values too small | One row per person, or a mixed model |
+| Comparing models fitted to different rows | `anova()` error: models were not all fitted to the same size of dataset | Fit both to the same rows (`model.frame()`, or drop missing values first) |
+| Reporting log-odds as if they were odds ratios | A "coefficient of 0.24" read as a 24% increase | Take `exp()` and report odds ratios |
+| Adjusting for every available variable | Unstable, wide estimates | Choose variables for a stated reason, in advance |
+| Letting `step()` choose the variables | A final model that looks better than it is | Choose a few models in advance; compare them with AIC |
+| Comparing AIC across models fitted to different rows | Misleading differences | Fit every model to the same rows |
+| Reading each group's p-value as the test of the whole variable | "Diagnosis matters for one group only" | Test the variable as a whole with `drop1()` |
+| An explanatory variable that separates the outcomes perfectly | Warning: `glm.fit: fitted probabilities numerically 0 or 1 occurred`, huge estimates and standard errors | See below |
+
+: Common pitfalls with regression {#tbl-pitfalls}
+
+**When the outcomes separate perfectly.** Tutorial 5 found that every person with active TB had a higher neutrophil percentage than every person with LTBI. Try to predict active TB from neutrophils in those two groups, and R warns you:
+
+```{r}
+#| label: separation
+#| warning: true
+active_vs_ltbi <- baseline |>
+  filter(tb_diagnosis %in% c("Active TB", "LTBI")) |>
+  mutate(active_tb = as.integer(tb_diagnosis == "Active TB"))
+
+separated <- glm(active_tb ~ neutrophils_percent, family = binomial, data = active_vs_ltbi)
+```
+
+```{r}
+#| label: tbl-separation
+#| tbl-cap: "Estimates from a logistic regression with perfect separation: the numbers are meaningless"
+tidy(separated)
+```
+
+```{r}
+#| label: separation-check
+#| include: false
+stopifnot(tidy(separated)$p.value[2] > 0.9)
+```
+
+When one value of the explanatory variable splits the two outcomes completely, the best-fitting curve is a vertical step, and its slope is infinitely steep: there's no finite answer for R to find [@albert1984]. R stops at a very large estimate with an even larger standard error, so the p-value is close to 1, even though neutrophils separate the groups perfectly. Don't report these numbers. Report the separation itself ("every participant with active TB had a higher neutrophil percentage than every participant with LTBI"), or use a method designed for it.
+
+## References
+
+::: {#refs}
+:::
+
+## Next
+
+Tutorial 7 (coming soon) moves to Python and machine learning: building a model that predicts TB diagnosis from the BAL data, and testing it honestly on people it hasn't seen.
+
+← Back to [Tutorial 5: Post hoc tests, multiple testing and effect sizes](../05-post-hoc-tests-in-r/post-hoc-tests-in-r.qmd)

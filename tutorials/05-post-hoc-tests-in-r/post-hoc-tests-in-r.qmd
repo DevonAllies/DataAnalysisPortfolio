@@ -578,6 +578,6 @@ stopifnot(summary(macrophage_anova)[[1]][["Pr(>F)"]][1] < 0.001,
 
 ## Next
 
-Tutorial 6 (coming soon) moves from comparing groups to modelling: linear and logistic regression, for questions with more than one explanatory variable.
+[Tutorial 6](../06-regression-in-r/regression-in-r.qmd) moves from comparing groups to modelling: linear and logistic regression, for questions with more than one explanatory variable.
 
 ← Back to [Tutorial 4: Statistical tests](../04-statistical-tests-in-r/statistical-tests-in-r.qmd)
