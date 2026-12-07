@@ -55,6 +55,14 @@ From the diagnostic lab to data pipelines, most recent first: each step built on
 ::: {.edu-item}
 [December 2026]{.edu-years}
 
+[<i class="bi bi-diagram-3"></i> Analytics engineering with dbt]{.edu-title}
+
+A [dbt project in SQL](projects/debt-review-retention/index.qmd) that turns messy debt-review extracts into a tested client-month table, finds the warning sign before clients drop out and works out whether a retention team pays for itself, with a monthly dashboard
+:::
+
+::: {.edu-item}
+[December 2026]{.edu-years}
+
 [<i class="bi bi-speedometer2"></i> Models in use: deployment, forecasting and cloud pipelines]{.edu-title}
 
 A [credit risk scorecard](projects/credit-scorecard/index.qmd) run as a monthly Databricks job, with drift monitoring and a Power BI dashboard, and [influenza forecasts for South Africa](projects/za-influenza-forecasting/index.qmd) from WHO surveillance data, tested on two seasons the models had never seen. A [serverless AWS pipeline](projects/aws-flunet-pipeline/index.qmd) now collects that data every week

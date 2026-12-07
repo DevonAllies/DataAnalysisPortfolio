@@ -735,3 +735,142 @@ body.quarto-dark .tooltip {
   --bs-tooltip-bg: var(--bs-body-color);
   --bs-tooltip-color: var(--bs-body-bg);
 }
+
+/* Email shown as a message in a mail client's reading pane (project briefs,
+   e.g. debt-review-retention): subject, sender row with avatar, body,
+   signature and reply bar. Theme variables only, so it works in both themes. */
+.email-card {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 12px;
+  background: var(--bs-body-bg);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  margin: 1.25rem 0 1.75rem;
+  overflow: hidden;
+  font-size: 0.97rem;
+}
+.email-card .email-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  padding: 0.55rem 1.25rem;
+  background: var(--bs-tertiary-bg);
+  border-bottom: 1px solid var(--bs-border-color);
+  color: var(--bs-secondary-color);
+  font-size: 1rem;
+}
+.email-card .email-toolbar .spacer { flex: 1; }
+.email-card .email-toolbar .count { font-size: 0.85rem; }
+.email-card .email-subject-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  padding: 1.1rem 1.25rem 0.3rem;
+}
+.email-card .email-subject {
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--bs-body-color);
+}
+.email-card .email-tag {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  background: var(--bs-secondary-bg);
+  color: var(--bs-secondary-color);
+}
+.email-card .email-from {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+  gap: 0 0.8rem;
+  align-items: center;
+  padding: 0.8rem 1.25rem 0.4rem;
+}
+.email-card .email-avatar {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--bs-primary);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 1rem;
+  grid-row: span 2;
+}
+.email-card .email-sender { font-weight: 600; line-height: 1.3; }
+.email-card .email-address,
+.email-card .email-to,
+.email-card .email-date { color: var(--bs-secondary-color); font-size: 0.85rem; font-weight: 400; }
+.email-card .email-to { grid-column: 2; }
+.email-card .email-meta {
+  grid-row: span 2;
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+.email-card .email-meta .icons { color: var(--bs-secondary-color); display: flex; gap: 0.9rem; font-size: 1rem; }
+.email-card .email-body { padding: 0.9rem 1.25rem 0.25rem 4.8rem; }
+.email-card .email-body ol { padding-left: 1.3rem; }
+.email-card .email-body li { margin-bottom: 0.5rem; }
+.email-card .email-signature {
+  margin-top: 1rem;
+  padding-top: 0.6rem;
+  border-top: 1px dashed var(--bs-border-color);
+  color: var(--bs-secondary-color);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.email-card .email-signature strong { color: var(--bs-body-color); }
+.email-card .email-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.6rem 1.25rem 1.2rem 4.8rem;
+}
+.email-card .email-actions span {
+  border: 1px solid var(--bs-border-color);
+  border-radius: 999px;
+  padding: 0.35rem 1rem;
+  color: var(--bs-secondary-color);
+  font-size: 0.88rem;
+}
+@media (max-width: 600px) {
+  .email-card .email-from { grid-template-columns: 2.4rem minmax(0, 1fr); }
+  .email-card .email-avatar { width: 2.4rem; height: 2.4rem; font-size: 0.9rem; }
+  .email-card .email-meta { grid-row: auto; grid-column: 2; align-items: flex-start; flex-direction: row-reverse; justify-content: flex-end; gap: 0.75rem; margin-top: 0.15rem; }
+  .email-card .email-body,
+  .email-card .email-actions { padding-left: 1.25rem; }
+}
+.email-card .email-avatar.me { background: var(--bs-secondary); }
+.email-card .email-body table { font-size: 0.9rem; margin: 0.5rem 0 1rem; }
+.email-card .email-body h4 { font-size: 1rem; font-weight: 600; margin: 1.1rem 0 0.4rem; }
+.email-card .email-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.4rem 1.25rem 0.6rem 4.8rem;
+}
+.email-card .email-attachments a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  text-decoration: none;
+  color: var(--bs-body-color);
+  font-size: 0.88rem;
+  background: var(--bs-tertiary-bg);
+}
+.email-card .email-attachments a:hover { border-color: var(--bs-primary); }
+.email-card .email-attachments i { font-size: 1.25rem; color: var(--bs-primary); }
+.email-card .email-attachments small { display: block; color: var(--bs-secondary-color); font-size: 0.78rem; }
+.email-card .email-quoted { color: var(--bs-secondary-color); font-size: 0.85rem; padding: 0 1.25rem 0.3rem 4.8rem; }
+@media (max-width: 600px) {
+  .email-card .email-attachments,
+  .email-card .email-quoted { padding-left: 1.25rem; }
+}
