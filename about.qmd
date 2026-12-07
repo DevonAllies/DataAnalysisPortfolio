@@ -1,6 +1,6 @@
 ---
 title: "About Me"
-description: "About Devon Allies: data analyst and bioinformatician at Stellenbosch University, with 15+ years in immunology and biomedical science, including 10 in TB research. Education, certifications and skills."
+description: "About Devon Allies: data analyst at Stellenbosch University working in SQL, Python, R, dbt and Databricks, with 15+ years in biomedical science, including 10 in TB research. Education, certifications and skills."
 body-classes: hide-description categories-left   # description is for search/link previews only; categories-left puts "On this page" on the left (see styles.css)
 about:
   template: jolla
@@ -29,22 +29,20 @@ about:
       target: _blank
 ---
 
-I'm a data analyst and bioinformatician with over 15 years of experience in immunology and biomedical science, including a decade in tuberculosis research. I work across the whole analysis: from raw sequencing files through quality control, alignment and variant calling to publication-ready figures and reports, and from messy clinical data to models, pipelines and dashboards. I specialise in clinical and genomic data. In plain terms: a sequencing machine produces millions of short fragments of DNA; I turn those raw files into answers, such as which genetic changes a tuberculosis strain carries, and present them as figures and reports a scientist or clinician can use.
+I'm a data analyst. I build the pipelines, models and dashboards that turn messy data into decisions, in SQL, Python and R, on Databricks, AWS and dbt. My projects range from a [credit risk scorecard](projects/credit-scorecard/index.qmd) deployed and monitored on Databricks and a [dbt pipeline](projects/debt-review-retention/index.qmd) that works out whether a retention team pays for itself, to [influenza forecasting](projects/za-influenza-forecasting/index.qmd) for South Africa and genomics pipelines.
 
-My career began at the bench in diagnostic immunology at the NHLS (Tygerberg Hospital), running ELISAs, syphilis screening and CD4 counts. At Synexa Life Sciences I processed clinical samples, ran flow cytometry and worked on method development and validation, before moving into quality control at Biovac. I then spent a decade in TB research at Stellenbosch University. As a Technical Laboratory Officer in Immunology, I isolated PBMCs and cell subsets (MACS magnetic beads), cultured cells, stained them for surface and intracellular markers, and ran, sorted and analysed them by flow cytometry, before going on to coordinate multi-site clinical studies. Because I spent years generating and managing clinical data first-hand, I bring a deep understanding of biological context and data quality to my computational work.
+I came to data from over 15 years in biomedical science. I started at the bench in diagnostic immunology at the NHLS (Tygerberg Hospital), moved through clinical sample processing, flow cytometry and method validation at Synexa Life Sciences and quality control at Biovac, then spent a decade in TB research at Stellenbosch University: first as a Technical Laboratory Officer in Immunology, then coordinating multi-site clinical studies. Generating and managing clinical data first-hand taught me how data is produced, why its quality matters, and how to set up a fair comparison.
 
 Today I'm a Data Analyst at the Division of Molecular Biology and Human Genetics, Stellenbosch University, where I work with whole-genome sequencing data and clinical metadata on HPC clusters. I hold a BSc Honours in Bioinformatics & Computational Biology from Stellenbosch University, where I built a [whole-genome variant-calling pipeline](projects/wgs-variant-calling-pipeline/index.qmd) in Nextflow and GATK, and I'm completing an MSc in Computational Biology there, focusing on cytokine phenotyping and pQTL mapping in tuberculosis cohorts.
-
-Outside biology, I apply the same approach to finance: my [credit risk projects](projects/credit-scorecard/index.qmd) take a simulated lender from a Databricks lakehouse to a deployed, monitored scorecard.
 
 Key highlights:
 
 - Contributed to peer-reviewed TB diagnostics and vaccine immunogenicity research cited 100+ times.
-- Built Nextflow pipelines for WGS and RNA-seq, and medallion-architecture pipelines on Databricks with MLflow.
+- Built tested SQL pipelines in dbt, medallion-architecture pipelines on Databricks with MLflow, and Nextflow pipelines for WGS and RNA-seq.
 - Developed an automated data-logging dashboard for clinical trial field operations.
 - 7+ years in ISO-accredited laboratories with flow cytometry, PBMC processing and assay validation.
 
-I'm passionate about integrating bioinformatics and computational biology to drive scientific innovation and improve healthcare outcomes. I'm open to research collaborations, where I take on the data side of a paper as a co-author, and to freelance bioinformatics and data work: see [Work with me](contact.qmd#work-with-me). Let's connect!
+I enjoy turning messy data into answers people can act on, whether in finance, public health or research. I'm open to research collaborations, where I take on the data side of a paper as a co-author, and to freelance bioinformatics and data work: see [Work with me](contact.qmd#work-with-me). Let's connect!
 
 ## My journey
 

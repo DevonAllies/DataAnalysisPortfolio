@@ -18,9 +18,9 @@
   {
     "listing": "/index.html",
     "items": [
+      "/projects/debt-review-retention/index.html",
       "/projects/credit-scorecard/index.html",
-      "/projects/za-influenza-forecasting/index.html",
-      "/projects/aws-flunet-pipeline/index.html"
+      "/projects/za-influenza-forecasting/index.html"
     ]
   },
   {

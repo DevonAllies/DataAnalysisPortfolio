@@ -18,9 +18,9 @@ execute:
 listing:
   id: recent-projects
   contents:
+    - projects/debt-review-retention/index.qmd
     - projects/credit-scorecard/index.qmd
     - projects/za-influenza-forecasting/index.qmd
-    - projects/aws-flunet-pipeline/index.qmd
   type: grid
   grid-columns: 3
   max-description-length: 400   # show the whole description; the default cuts it at 175 characters
@@ -71,7 +71,7 @@ shorten <- function(x, n = 22) {
 ```
 
 ::: {.home-intro}
-I'm a data analyst. I build the pipelines, models and dashboards that turn messy data into decisions: SQL reporting views and a Power BI dashboard for a [credit risk scorecard](projects/credit-scorecard/index.qmd), a [serverless AWS pipeline](projects/aws-flunet-pipeline/index.qmd) for public health data, [influenza forecasting](projects/za-influenza-forecasting/index.qmd), and [A/B test analysis](writing/ab-testing/index.qmd). I came to data from over 15 years in biomedical research, where I coordinated multi-site clinical studies. That's where I learnt how data is produced, why its quality matters, and how to set up a fair comparison. I'm currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I'm open to research collaborations and freelance data and bioinformatics work.
+I'm a data analyst. I build the pipelines, models and dashboards that turn messy data into decisions: a [dbt pipeline in SQL](projects/debt-review-retention/index.qmd) that works out whether a retention team pays for itself, SQL reporting views and a Power BI dashboard for a [credit risk scorecard](projects/credit-scorecard/index.qmd), a [serverless AWS pipeline](projects/aws-flunet-pipeline/index.qmd) for public health data, [influenza forecasting](projects/za-influenza-forecasting/index.qmd), and [A/B test analysis](writing/ab-testing/index.qmd). I came to data from over 15 years in biomedical research, where I coordinated multi-site clinical studies. That's where I learnt how data is produced, why its quality matters, and how to set up a fair comparison. I'm currently a Data Analyst at Stellenbosch University and completing an MSc in Computational Biology. I'm open to research collaborations and freelance data and bioinformatics work.
 
 [View projects](projects.qmd){.btn .btn-primary}
 [About me](about.qmd){.btn .btn-outline-primary}
@@ -84,9 +84,9 @@ I'm a data analyst. I build the pipelines, models and dashboards that turn messy
 
 ::: {.work-item}
 [<i class="bi bi-database"></i>]{.work-icon}
-[SQL]{.work-name}
-[CTEs, window functions, reporting views, Athena]{.work-tools}
-[[Credit scorecard](projects/credit-scorecard/index.qmd){.stretched-link}]{.work-link}
+[SQL & dbt]{.work-name}
+[CTEs, window functions, dbt models and tests, Athena]{.work-tools}
+[[Debt review retention](projects/debt-review-retention/index.qmd){.stretched-link}]{.work-link}
 :::
 
 ::: {.work-item}
