@@ -13,7 +13,7 @@ categories:
   - Data engineering
   - SQL
   - Public health
-author: Devon-Lee Allies
+author: Devon Allies
 date: 2026-12-01
 image: images/thumbnail.jpg
 bibliography: references.bib

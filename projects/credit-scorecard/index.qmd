@@ -14,7 +14,7 @@ categories:
   - Databricks
   - SQL
   - Power BI
-author: Devon-Lee Allies
+author: Devon Allies
 date: 2026-12-01
 image: images/thumbnail.png
 ---

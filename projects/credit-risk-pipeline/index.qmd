@@ -3,7 +3,7 @@ title: "Credit Risk Pipeline on Databricks"
 aliases:
   - "../credit-lending-pipeline/credit-risk-pipeline.html"   # old address; Quarto leaves a redirect there
 subtitle: "End-to-end default prediction for a simulated South African lender"
-author: "Devon-Lee Allies"
+author: "Devon Allies"
 date: "2026-10-29"
 description: "A bronze/silver/gold lakehouse pipeline on Databricks that cleans messy lending data, builds a leakage-free loan table and trains MLflow-tracked default models, with a portfolio risk dashboard."
 categories: [Finance, Machine learning, Data engineering, Databricks, Python]

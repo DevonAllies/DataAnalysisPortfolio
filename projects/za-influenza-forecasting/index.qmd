@@ -1,7 +1,7 @@
 ---
 title: "Forecasting Influenza in South Africa"
 subtitle: "One to four weeks ahead from WHO FluNet surveillance data, tested on two unseen seasons"
-author: "Devon-Lee Allies"
+author: "Devon Allies"
 date: 2026-12-01
 description: "Forecasting South Africa's weekly influenza test positivity one to four weeks ahead from WHO FluNet data: importing and cleaning the surveillance series in R, handling the COVID-19 years, and comparing baselines, SARIMAX and gradient boosting in Python on the 2025 and 2026 seasons."
 categories: [Public health, Forecasting, Time series, R, Python]
