@@ -1,0 +1,519 @@
+---
+title: "Principal component analysis: what it is, and how to do it"
+subtitle: "Turning many correlated measurements into a few components with prcomp() in R, worked through on simulated plasma cytokine data"
+author: "Devon Allies"
+date: 2027-01-12
+description: "What principal component analysis (PCA) does and how to run it in R: preparing the data (missing values, log transformation, scaling), prcomp(), choosing how many components to keep, reading loadings and scores, using components in later analyses, and how to report a PCA."
+categories: [Statistics, R, Data analysis]
+bibliography: references.bib
+csl: ../../assets/csl/harvard-anglia-ruskin-university.csl
+engine: knitr
+toc: true
+toc-depth: 2
+toc-location: left
+code-fold: true
+code-summary: "Show the code"
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+#| code-summary: "Show the code: packages and data"
+library(readxl)
+library(readr)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(kableExtra)
+
+# Simulated plasma cytokines and participant metadata from the tutorial data
+cytokines <- read_excel("../../tutorials/data/bal_plasma_cytokines.xlsx", sheet = "Plasma")
+metadata  <- read_csv("../../tutorials/data/bal_metadata_clean.csv", show_col_types = FALSE)
+cytokines$pt_id <- toupper(cytokines$Pt_ID)
+
+baseline <- cytokines |>
+  filter(Visit == "Baseline") |>
+  inner_join(metadata, by = "pt_id")
+
+analytes <- setdiff(names(cytokines), c("Pt_ID", "Visit", "Notes", "pt_id"))
+
+# Out-of-range codes such as "OOR <4.8" become NA here
+as_number <- function(x) suppressWarnings(as.numeric(x))
+values <- as.data.frame(lapply(baseline[analytes], as_number), check.names = FALSE)
+
+show_table <- function(df, ...) {
+  kbl(df, ...) |>
+    kable_styling(bootstrap_options = c("striped", "hover", "condensed"),
+                  full_width = FALSE, position = "left")
+}
+
+tb_colours <- c("Active TB" = "#B34A0C", "LTBI" = "#0F4C5C",
+                "Indeterminate" = "#8A8A8A", "Control" = "#5FA8B8")
+```
+
+Measure `r length(analytes)` cytokines in `r nrow(values)` people and you have `r length(analytes)` numbers per person: far too many to plot or look at together, and many of them move together. **Principal component analysis (PCA)** replaces them with a few new variables, the principal components, that capture as much of the variation as possible [@jolliffe2016]. It's widely used in biology, from cytokine panels and gene expression to population structure in genetics [@ringner2008; @lever2017], and it's easy to misread.
+
+This article explains what PCA does, how to prepare data for it, how to run it in R with `prcomp()`, and how to read and report the results. The examples use the simulated plasma cytokine data from [Choosing the right statistics for cytokine data](../choosing-statistics-for-cytokine-data/index.qmd).
+
+::: {.callout-important appearance="simple"}
+## Simulated data
+
+Every value here is **simulated**: no row describes a real person. The simulation gave the cytokines shared variation in four groups (inflammatory, interferon, type 2 and growth) and built in a difference for active TB. Any pattern the PCA finds is one of those settings, not a finding about TB.
+:::
+
+## 1. What PCA does
+
+### The idea: measurements that move together repeat each other
+
+Think of measuring people's height, arm span and leg length. Tall people tend to have long arms and long legs, so the three numbers are largely telling you the same thing: how big someone is. You could describe most of the differences between people with a single number, overall "size", and lose very little. What's left over (someone with unusually long arms for their height, say) is a smaller, second pattern.
+
+PCA does this automatically. It looks at which measurements rise and fall together and builds new variables that summarise them: the first captures the biggest shared pattern, the second the biggest pattern left over, and so on. When many measurements are correlated, as cytokines often are, a handful of these summaries can stand in for the whole panel.
+
+### Two cytokines
+
+Start with two cytokines. TNF-α and MCP-1 tend to be high in the same people, so the points in @fig-two lie along a diagonal. Most of the variation runs **along** that diagonal, and much less runs across it.
+
+PCA finds those directions. The **first principal component (PC1)** is the direction along which the points vary most. The **second (PC2)** is the direction of most remaining variation, at right angles to the first. With two measurements there are two components. With `r length(analytes)` there are `r length(analytes)`, each at right angles to all the ones before it, and each capturing less variation than the one before [@ringner2008; @lever2017].
+
+```{r}
+#| label: fig-two
+#| fig-cap: "Two correlated cytokines (log scale, standardised). The orange arrow is PC1, the direction of most variation; the teal arrow is PC2, at right angles to it. Arrow lengths show the spread (standard deviation) along each direction."
+#| fig-width: 6
+#| fig-height: 5
+two <- values |>
+  select(`TNF-a`, `MCP-1`) |>
+  na.omit() |>
+  log() |>
+  scale() |>
+  as.data.frame()
+
+p2 <- prcomp(two)
+# Point both arrows up the page (the sign of a component is arbitrary, see section 3)
+p2$rotation <- sweep(p2$rotation, 2, sign(p2$rotation[2, ]), `*`)
+arrows <- data.frame(
+  pc = c("PC1", "PC2"),
+  x = p2$rotation[1, ] * p2$sdev * 2,
+  y = p2$rotation[2, ] * p2$sdev * 2
+)
+
+ggplot(two, aes(`TNF-a`, `MCP-1`)) +
+  geom_point(alpha = 0.35, colour = "grey45") +
+  geom_segment(data = arrows, aes(x = 0, y = 0, xend = x, yend = y, colour = pc),
+               linewidth = 1.3, arrow = arrow(length = unit(0.25, "cm"))) +
+  scale_colour_manual(values = c(PC1 = "#E36414", PC2 = "#0F4C5C"), name = NULL) +
+  coord_equal() +
+  labs(x = "TNF-α (log, standardised)", y = "MCP-1 (log, standardised)") +
+  theme_minimal(base_size = 13)
+```
+
+### New axes for the same points
+
+PCA doesn't move any points. It **turns the axes** so that the first one lies along the direction of most variation. @fig-rotated shows the same people on the new axes: the cloud now lies flat along PC1, and PC2 only has to cover the narrow spread across the diagonal.
+
+```{r}
+#| label: fig-rotated
+#| fig-cap: "The same people as in the previous figure, plotted on the principal components instead of the original cytokines. Nothing has moved relative to anything else; the axes have turned so that PC1 runs along the cloud."
+#| fig-width: 6
+#| fig-height: 4
+scores2 <- as.data.frame(as.matrix(two) %*% p2$rotation)
+share2 <- round(100 * p2$sdev^2 / sum(p2$sdev^2))
+
+ggplot(scores2, aes(PC1, PC2)) +
+  geom_point(alpha = 0.35, colour = "grey45") +
+  coord_equal() +
+  labs(x = paste0("PC1 (", share2[1], "% of the variation)"),
+       y = paste0("PC2 (", share2[2], "%)")) +
+  theme_minimal(base_size = 13)
+```
+
+Here PC1 carries `r share2[1]`% of the variation and PC2 the remaining `r share2[2]`%. Keeping both components describes every person exactly, just on different axes. Keeping only PC1 describes each person with **one number instead of two** and loses the `r share2[2]`% that runs across the diagonal. That's what "reducing dimensions" means: dropping the components that carry little variation. With `r length(analytes)` cytokines the saving can be much bigger, because a few components can carry much of the variation in all of them.
+
+### Components are weighted sums
+
+Each component is a **weighted sum** of the original measurements, and the weights are called **loadings**. For the two cytokines, the loadings are:
+
+```{r}
+#| label: tbl-two-loadings
+#| tbl-cap: "Loadings for the two-cytokine PCA."
+show_table(round(p2$rotation, 2))
+```
+
+So, for each person,
+
+- PC1 = `r round(p2$rotation[1, 1], 2)` × TNF-α + `r round(p2$rotation[2, 1], 2)` × MCP-1, which is in effect the **average** of the two: high when both are high.
+- PC2 = `r round(p2$rotation[1, 2], 2)` × TNF-α + `r round(p2$rotation[2, 2], 2)` × MCP-1, which is in effect the **difference**: high when MCP-1 is higher than you'd expect from TNF-α.
+
+Take the first person in the data, whose standardised values are TNF-α = `r round(two[1, 1], 2)` and MCP-1 = `r round(two[1, 2], 2)`. Their PC1 value is `r round(p2$rotation[1, 1], 2)` × `r round(two[1, 1], 2)` + `r round(p2$rotation[2, 1], 2)` × `r round(two[1, 2], 2)` = `r round(sum(round(p2$rotation[, 1], 2) * round(unlist(two[1, ]), 2)), 2)`. That number is their **score** on PC1, and it's where they sit along the orange arrow.
+
+With `r length(analytes)` cytokines it works the same way, except that each component has `r length(analytes)` loadings and they're no longer all equal. The loadings tell you what a component means: a component with large loadings for the interferon cytokines and small ones for the rest is an "interferon" axis. Plotting people's scores shows how they sit relative to each other, using a few axes instead of `r length(analytes)`.
+
+| Term | What it is | In R (`p <- prcomp(...)`) |
+|---|---|---|
+| Principal component | A new variable: a weighted sum of the originals | the columns of `p$x` |
+| Loading | The weight of one original variable in one component | `p$rotation` |
+| Score | One person's value on one component | `p$x` |
+| Variance explained | The share of the total variation a component captures | `summary(p)` |
+| Eigenvalue | A component's variance (when the data are scaled, the average is 1) | `p$sdev^2` |
+
+: The words used in PCA {#tbl-terms}
+
+::: {.callout-note}
+## What PCA doesn't do
+
+- **It doesn't use your groups.** PCA is *unsupervised*: it never sees the TB diagnosis or any other label. It finds the main patterns of variation, whatever causes them, and whether those line up with the groups you care about is something you check afterwards.
+- **It isn't a test.** It gives no p-values and can't tell you that groups differ.
+- **It doesn't find clusters.** Groups may show up as separate clouds in a score plot, but PCA doesn't look for them, and a big source of variation (age, batch, time of sampling) can hide them.
+- **It doesn't promise meaning.** A component is the direction of most variation, not necessarily a biological process. Naming it "inflammation" is your interpretation of the loadings.
+:::
+
+### Why not just look at a heatmap?
+
+A fair question: if the point is to see which cytokines move together, a heatmap of their correlations already shows that. @fig-heatmap is one, for the cytokines used in the rest of this article, with similar cytokines placed next to each other.
+
+```{r}
+#| label: fig-heatmap
+#| fig-cap: "Correlations between the cytokines (log scale), ordered by hierarchical clustering so that cytokines that move together sit next to each other. Orange is a positive correlation, teal a negative one."
+#| fig-width: 7.5
+#| fig-height: 6.5
+heat_keep <- names(values)[colMeans(is.na(values)) <= 0.05]  # same cytokines as section 2
+r <- cor(log(values[heat_keep]), use = "pairwise.complete.obs")
+ord <- hclust(as.dist(1 - r))$order
+heat <- as.data.frame(as.table(r)) |>
+  mutate(Var1 = factor(Var1, levels = rownames(r)[ord]),
+         Var2 = factor(Var2, levels = rev(rownames(r)[ord])))
+
+ggplot(heat, aes(Var1, Var2, fill = Freq)) +
+  geom_tile(colour = "white") +
+  scale_fill_gradient2(low = "#0F4C5C", mid = "white", high = "#B34A0C",
+                       midpoint = 0, limits = c(-1, 1), name = "Correlation") +
+  coord_equal() +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid = element_blank())
+```
+
+The blocks of orange are the groups of cytokines that rise and fall together, and for a first look that's often enough. PCA is still worth doing, because it gives you things a heatmap can't:
+
+- **A number for each person.** A correlation heatmap describes the cytokines, not the people. It shows that IFN-γ and IP-10 move together, but not where any one participant sits on that pattern. PCA gives every person a score on every component, which you can plot, compare between groups or use in a later analysis (section 7). This is the main reason to run it.
+- **How big each pattern is.** A heatmap shows blocks but not how much they matter. PCA tells you how much of the variation each component carries, and section 4 shows how to check how many are larger than noise. A small block of moderately correlated cytokines can look as striking as one that drives most of the variation.
+- **All the measurements at once.** A correlation is between two cytokines. PCA looks at all of them together, so a cytokine can belong partly to two patterns by loading on two components. A clustered heatmap puts each cytokine in exactly one place in the order, and that order depends on clustering choices that are easy to miss.
+- **It scales.** A heatmap of `r length(heat_keep)` cytokines is readable; one of 20,000 genes isn't. PCA works the same way on both.
+
+The two work well together. The heatmap is a good first look, and afterwards a check: the blocks in it should match the groups of cytokines that load on the same component, which section 5 comes back to.
+
+## 2. Preparing the data
+
+Three decisions come before running PCA, and they change the result more than anything you do afterwards.
+
+### Missing values
+
+`prcomp()` needs a value in every cell. In this dataset, the missing values are out-of-range codes. All but one are below the assay's lower limit, written as `OOR <4.8` or just `<4.8`: the cytokine was too low to measure. (The exception is one RANTES value above the upper limit, `OOR >30432.0`.) Dropping every person with any missing value would remove exactly the people with low values, and with many cytokines it removes a lot of people (@tbl-cutoff).
+
+```{r}
+#| label: tbl-cutoff
+#| tbl-cap: "Fewer cytokines, more people: how the cut-off for leaving out a cytokine changes how many participants have complete data."
+missing_share <- colMeans(is.na(values))
+
+cutoffs <- tibble(cutoff = c(0.15, 0.10, 0.05, 0)) |>
+  rowwise() |>
+  mutate(
+    kept = sum(missing_share <= cutoff),
+    complete = sum(complete.cases(values[, missing_share <= cutoff]))
+  ) |>
+  ungroup()
+
+cutoffs |>
+  transmute(`Leave out cytokines missing in more than` = paste0(cutoff * 100, "%"),
+            `Cytokines kept` = kept,
+            `Participants with complete data` = paste(complete, "of", nrow(values))) |>
+  show_table()
+```
+
+```{r}
+#| label: choose-cytokines
+keep <- names(missing_share)[missing_share <= 0.05]
+complete <- complete.cases(values[, keep])
+left_out <- setdiff(analytes, keep)
+```
+
+Here I leave out any cytokine with more than 5% of its values missing, which keeps `r length(keep)` cytokines and `r sum(complete)` of `r nrow(values)` participants. The `r length(left_out)` cytokines left out (`r paste(left_out, collapse = ", ")`) aren't lost: they can still be analysed one at a time, with methods that handle out-of-range values, as in the [cytokine statistics article](../choosing-statistics-for-cytokine-data/index.qmd). This follows the same approach as that article: cytokines with many out-of-range values are left out, and nothing is filled in. Other analysts impute the missing values instead, for example replacing values below the limit with half the limit, or using methods built for PCA with missing data [@jolliffe2016]. Whichever you choose, say so, and check whether the main components change if you choose differently.
+
+### Log transformation
+
+Cytokine concentrations are right-skewed: most people have low values and a few have very high ones. PCA works with variances and correlations, which a few extreme values can dominate, so take logs first. Every value here is above zero; with zeros, use `log(x + 1)` or a similar offset and say so.
+
+### Scaling
+
+The cytokines are measured on very different scales: RANTES has a median around 3,000 pg/mL, IL-9 around 20. Without scaling, PCA treats "varies a lot" as "varies by many pg/mL", and the cytokine with the biggest numbers takes over.
+
+```{r}
+#| label: unscaled
+raw_pca <- prcomp(values[complete, keep])
+raw_share <- summary(raw_pca)$importance["Proportion of Variance", "PC1"]
+raw_top <- names(which.max(abs(raw_pca$rotation[, "PC1"])))
+raw_top_loading <- abs(raw_pca$rotation[raw_top, "PC1"])
+```
+
+Run PCA on the raw concentrations and PC1 explains `r round(raw_share * 100)`% of the variation, but its loading for `r raw_top` is `r sprintf("%.2f", raw_top_loading)`: PC1 is simply `r raw_top`, the cytokine with the largest concentrations. That says nothing about how the cytokines vary together. Setting `scale. = TRUE` in `prcomp()` turns every cytokine into **z-scores** first: it subtracts the cytokine's mean and divides by its standard deviation, so each one has a mean of 0 and a standard deviation of 1 and counts equally. (Running PCA on z-scores is the same as running it on the correlation matrix rather than the covariance matrix [@jolliffe2016].) You don't need to make the z-scores yourself with `scale()` beforehand; `prcomp()` does it. That's almost always what you want when the variables are in different units or on very different scales. Leave it out only when all variables share a unit and their size differences matter, which is rare in biology.
+
+## 3. Running PCA in R
+
+With those decisions made, the analysis itself is two lines: take logs, then run `prcomp()`.
+
+```{r}
+#| label: run-pca
+#| code-fold: false
+log_values <- log(values[complete, keep])
+pca <- prcomp(log_values, center = TRUE, scale. = TRUE)
+```
+
+```{r}
+#| label: orient
+# The sign of each component is arbitrary: flipping every loading and score of a
+# component describes the same pattern. Here each component is turned so that a
+# chosen cytokine loads positively, which makes the descriptions below read the
+# same on every computer.
+anchor <- c(PC1 = "TNF-a", PC2 = "RANTES", PC3 = "IFN-y", PC4 = "IL-9")
+for (pc in names(anchor)) {
+  if (pca$rotation[anchor[[pc]], pc] < 0) {
+    pca$rotation[, pc] <- -pca$rotation[, pc]
+    pca$x[, pc] <- -pca$x[, pc]
+  }
+}
+
+importance <- summary(pca)$importance
+share <- importance["Proportion of Variance", ]
+cumulative <- importance["Cumulative Proportion", ]
+eigen <- pca$sdev^2
+n_kaiser <- sum(eigen > 1)
+number_word <- function(n) c("one", "two", "three", "four", "five", "six", "seven", "eight")[n]
+```
+
+`center = TRUE` subtracts each cytokine's mean (the default), and `scale. = TRUE` divides by its standard deviation: together, z-scores. `pca$rotation` holds the loadings, `pca$x` the scores, and `summary(pca)` the variance explained.
+
+One thing that surprises people: **the sign of a component is arbitrary**. A component with all its loadings and scores multiplied by −1 describes exactly the same pattern, and different software, or a different version of the same software, may return either. Don't read meaning into whether a component points "up" or "down"; read which variables load together, and in which direction relative to each other. In the code above, I turn each component so that a chosen cytokine loads positively, so the descriptions below always match the figures.
+
+## 4. How many components to keep
+
+There are `r length(keep)` components, but the point of PCA is to keep only a few. @fig-scree shows how much of the variation each one explains.
+
+```{r}
+#| label: fig-scree
+#| fig-cap: "Scree plot: the share of the total variation explained by each component (bars) and the running total (line)."
+#| fig-width: 8
+#| fig-height: 4.5
+scree <- tibble(pc = seq_along(share), share = share, cumulative = cumulative)
+
+ggplot(scree, aes(pc)) +
+  geom_col(aes(y = share), fill = "#0F4C5C") +
+  geom_line(aes(y = cumulative), colour = "#E36414", linewidth = 1) +
+  geom_point(aes(y = cumulative), colour = "#E36414", size = 2) +
+  scale_x_continuous(breaks = scree$pc) +
+  scale_y_continuous(labels = scales::percent, limits = c(0, 1)) +
+  labs(x = "Principal component", y = "Variance explained") +
+  theme_minimal(base_size = 13) +
+  theme(panel.grid.minor = element_blank())
+```
+
+PC1 explains `r round(share[1] * 100)`% of the variation and the first four together `r round(cumulative[4] * 100)`%. There's no single correct number of components, but three rules of thumb are common [@jolliffe2016]:
+
+<!-- The elbow is judged by eye from fig-scree: re-check this sentence if the simulated data change. -->
+- **The elbow.** Keep the components before the scree plot flattens out. Here it flattens after the fourth component.
+- **Eigenvalue above 1.** With scaled data, each original variable has a variance of 1, so a component with an eigenvalue below 1 explains less than a single cytokine would on its own. `r n_kaiser` components have eigenvalues above 1.
+- **A target share of the variation**, such as 70% or 80%. Here that would take `r which(cumulative >= 0.7)[1]` and `r which(cumulative >= 0.8)[1]` components, many of which reflect little more than noise.
+
+### A test against noise: parallel analysis
+
+The rules above are rules of thumb. **Parallel analysis** [@horn1965] puts the question more like a test: *is this component bigger than one you'd get from data with no real pattern in it?*
+
+Even random numbers give eigenvalues that aren't exactly 1, because a sample of `r nrow(log_values)` people always has some correlations between columns by chance. To see how big those chance components get, shuffle each cytokine's values separately. That keeps every cytokine's own values but breaks every link between them, so any pattern PCA finds in the shuffled data is noise. Repeat it many times, and keep the real components whose eigenvalue is larger than the 95th percentile of the shuffled ones.
+
+```{r}
+#| label: parallel
+#| code-fold: false
+set.seed(1)
+shuffled <- replicate(1000, {
+  noise <- as.data.frame(lapply(log_values, sample))  # shuffle each column on its own
+  prcomp(noise, scale. = TRUE)$sdev^2                 # eigenvalues of pure noise
+})
+threshold <- apply(shuffled, 1, quantile, probs = 0.95)
+
+# Keep components up to the first one that noise could have produced
+n_parallel <- which(eigen <= threshold)[1] - 1
+```
+
+```{r}
+#| label: fig-parallel
+#| fig-cap: "Parallel analysis: the eigenvalue of each real component (teal) against the 95th percentile of eigenvalues from 1,000 shuffled copies of the data (orange, dashed). Components above the dashed line are larger than noise produces."
+#| fig-width: 8
+#| fig-height: 4.5
+pa <- bind_rows(
+  tibble(pc = seq_along(eigen), value = eigen, source = "Real data"),
+  tibble(pc = seq_along(threshold), value = threshold, source = "Shuffled data (95th percentile)")
+)
+
+ggplot(pa, aes(pc, value, colour = source, linetype = source)) +
+  geom_line(linewidth = 1) +
+  geom_point(size = 2) +
+  scale_colour_manual(values = c("Real data" = "#0F4C5C",
+                                 "Shuffled data (95th percentile)" = "#E36414"), name = NULL) +
+  scale_linetype_manual(values = c("Real data" = "solid",
+                                   "Shuffled data (95th percentile)" = "dashed"), name = NULL) +
+  scale_x_continuous(breaks = seq_along(eigen)) +
+  labs(x = "Principal component", y = "Eigenvalue") +
+  theme_minimal(base_size = 13) +
+  theme(panel.grid.minor = element_blank(), legend.position = "top")
+```
+
+The first `r n_parallel` components are larger than noise: PC`r n_parallel` has an eigenvalue of `r sprintf("%.2f", eigen[n_parallel])` against a noise threshold of `r sprintf("%.2f", threshold[n_parallel])`, while PC`r n_parallel + 1` (`r sprintf("%.2f", eigen[n_parallel + 1])`) falls below its threshold of `r sprintf("%.2f", threshold[n_parallel + 1])`. After PC`r n_parallel + 1`, the real eigenvalues sit below the noise line. That doesn't mean the data have less pattern than noise: the eigenvalues always add up to the number of cytokines (`r length(keep)`), so when the first few components take a large share, less is left for the rest. Only the components *above* the line matter. Notice also that the noise line starts at `r sprintf("%.2f", threshold[1])`, well above 1: random data alone produce components with eigenvalues above 1, which is why the eigenvalue-above-1 rule tends to keep too many. In a comparison of five methods on simulated data, parallel analysis was among the most accurate and the eigenvalue-above-1 rule among the least [@zwick1986]. The `psych` package does the same thing with `fa.parallel()`, but the loop above shows everything it does.
+
+You may also come across **Bartlett's test**, a classical significance test for whether the remaining components are all the same size (that is, just noise). It assumes the data follow a multivariate normal distribution, and with large samples it tends to call even tiny components significant, so it's rarely the best guide [@jolliffe2002].
+
+### Putting the rules together
+
+Parallel analysis keeps `r number_word(n_parallel)` components here. `r if (n_kaiser == n_parallel) 'The eigenvalue rule and the elbow agree' else paste0('The eigenvalue rule keeps ', number_word(n_kaiser), ' and the elbow is at the fourth')`, while a variance target asks for many more. Of these, parallel analysis is the one to rely on. Beyond that, the purpose decides: for a plot, two or three components are enough; to use components in a later analysis, keep the ones you can interpret and that the rules support.
+
+Don't expect the first components to explain most of the variation. In data like these, where groups of measurements move together but each also has its own noise, `r round(share[1] * 100)`% for PC1 is normal. A low share doesn't mean the PCA failed; a high one doesn't mean it found something important.
+
+## 5. Reading the loadings
+
+The loadings say what each component means. @fig-loadings shows them for the first four components, with each cytokine coloured by the group the simulation gave it.
+
+```{r}
+#| label: fig-loadings
+#| fig-cap: "Loadings of each cytokine on the first four components, coloured by the group the simulation assigned it. Bars further from zero contribute more to the component."
+#| fig-width: 10
+#| fig-height: 6.5
+group_of <- c(
+  "IL-1ra" = "Interferon", "IL-15" = "Interferon", "IFN-y" = "Interferon", "IP-10" = "Interferon",
+  "IL-8" = "Inflammatory", "G-CSF" = "Inflammatory", "MCP-1" = "Inflammatory",
+  "MIP-1b" = "Inflammatory", "TNF-a" = "Inflammatory",
+  "IL-9" = "Type 2", "Eotaxin" = "Type 2",
+  "IL-17A" = "Growth", "FGF-basic" = "Growth", "PDGF-BB" = "Growth",
+  "RANTES" = "Growth", "VEGF" = "Growth"
+)
+
+loadings <- as.data.frame(pca$rotation[, 1:4]) |>
+  mutate(cytokine = rownames(pca$rotation), group = group_of[cytokine]) |>
+  pivot_longer(PC1:PC4, names_to = "pc", values_to = "loading") |>
+  mutate(pc = paste0(pc, " (", round(share[pc] * 100), "%)"))
+
+ggplot(loadings, aes(loading, reorder(cytokine, loading), fill = group)) +
+  geom_col() +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  facet_wrap(~pc, nrow = 1) +
+  scale_fill_manual(values = c(Interferon = "#B34A0C", Inflammatory = "#E36414",
+                               "Type 2" = "#5FA8B8", Growth = "#0F4C5C"), name = "Simulated group") +
+  labs(x = "Loading", y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#| label: top-loadings
+top <- function(pc, n = 4) {
+  l <- sort(pca$rotation[, pc], decreasing = TRUE)
+  paste(names(l)[1:n], collapse = ", ")
+}
+bottom <- function(pc, n = 4) {
+  l <- sort(pca$rotation[, pc])
+  paste(names(l)[1:n], collapse = ", ")
+}
+pc1_all_positive <- all(pca$rotation[, "PC1"] > 0)
+```
+
+Read each component by asking which cytokines have large loadings and whether they have the same sign:
+
+- **PC1** (`r round(share[1] * 100)`%): `r if (pc1_all_positive) "every cytokine loads positively" else "most cytokines load positively"`, most strongly `r top("PC1")`. A component like this is an overall "higher or lower across the board" axis. People with high PC1 scores have higher levels of most cytokines, especially the inflammatory ones.
+- **PC2** (`r round(share[2] * 100)`%): mainly the growth group, `r top("PC2", 5)`, which all load positively. The interferon cytokines load weakly negatively (`r bottom("PC2", 3)`), so a high PC2 score means high growth factors, with interferon cytokines slightly lower.
+- **PC3** (`r round(share[3] * 100)`%): a contrast. `r top("PC3")` load positively and `r bottom("PC3", 3)` negatively, so a high PC3 score means high interferon cytokines relative to inflammatory ones.
+- **PC4** (`r round(share[4] * 100)`%): almost entirely `r top("PC4", 2)`, the type 2 group.
+
+So PCA recovered the four groups the simulation built in, without being told about them. In real data you don't know the groups beforehand, and naming a component is an interpretation: base it on the loadings, and check it against what's known about the variables.
+
+## 6. Plotting the scores
+
+Scores place each person on the components. Colouring the points by a label PCA never saw, here the TB diagnosis, shows whether the main patterns of variation relate to it (@fig-scores).
+
+```{r}
+#| label: fig-scores
+#| fig-cap: "Each participant's scores on PC1 and PC3, coloured by TB diagnosis. Large points are the group averages. PCA didn't use the diagnosis."
+#| fig-width: 8
+#| fig-height: 6
+scores <- as.data.frame(pca$x[, 1:4]) |>
+  mutate(tb = baseline$tb_diagnosis[complete])
+
+centres <- scores |>
+  group_by(tb) |>
+  summarise(across(PC1:PC4, mean), n = n())
+
+ggplot(scores, aes(PC1, PC3, colour = tb)) +
+  geom_hline(yintercept = 0, colour = "grey80") +
+  geom_vline(xintercept = 0, colour = "grey80") +
+  geom_point(alpha = 0.5, size = 1.8) +
+  geom_point(data = centres, size = 6, shape = 21, fill = "white", stroke = 2) +
+  scale_colour_manual(values = tb_colours, name = "TB diagnosis") +
+  labs(x = paste0("PC1 (", round(share[1] * 100), "%): higher levels overall"),
+       y = paste0("PC3 (", round(share[3] * 100), "%): interferon relative to inflammatory")) +
+  theme_minimal(base_size = 13)
+```
+
+```{r}
+#| tbl-cap: "Average scores by TB diagnosis on the first four components."
+#| label: tbl-centres
+centres |>
+  mutate(across(PC1:PC4, \(x) sprintf("%.2f", x))) |>
+  rename(`TB diagnosis` = tb, Participants = n) |>
+  show_table()
+```
+
+On average, participants with active TB score higher on PC1 and PC3 than controls (@tbl-centres): higher cytokine levels overall, and more interferon cytokines relative to inflammatory ones. That matches the effects built into the simulation. For active TB it raised IP-10, IFN-γ and IL-1ra most, which shows up on PC3, and also TNF-α and MCP-1, the cytokines with the largest loadings on PC1. But the groups overlap heavily. A shift in the averages doesn't mean PCA can tell individuals apart, and it isn't a test: to say whether groups differ, use a statistical test or a model, and report it as such.
+
+Two more plots are common:
+
+- A **biplot** draws the scores and the loadings on the same axes, with arrows for the variables. `biplot(pca)` gives a quick one in base R. With many variables it gets crowded, so separate loading and score plots are often easier to read.
+- **PC1 against PC2** is the default, but it's worth looking at other pairs. Here the TB difference shows more clearly on PC3 than on PC2.
+
+## 7. Using components in later analyses
+
+Components are often used as variables in their own right:
+
+- **Summarising a panel.** Instead of testing `r length(keep)` cytokines one at a time, you can test a few component scores, with fewer tests to correct for. The cost is interpretation: a difference in PC3 is harder to explain to a reader than a difference in IP-10.
+- **Adjusting for structure in genetic data.** In genetic association studies, PCA on the genotypes captures ancestry, and the top components are included as covariates so that differences in ancestry don't create false associations [@price2006]. Tools such as PLINK compute them directly from genotype files.
+- **Before machine learning**, to reduce many correlated variables to fewer. If the model is tested on held-out data, fit the PCA on the training data only, then apply it to the test data with `predict(pca, newdata = ...)`. Fitting it on all the data first lets information from the test set leak into the model.
+
+## 8. Reporting a PCA
+
+A reader should be able to repeat your PCA from the methods. Report:
+
+1. **Which variables went in**, and which were left out and why (here: cytokines with more than 5% of values out of range).
+2. **How missing values were handled**, and how many participants were analysed.
+3. **Transformations and scaling**: logs, and whether variables were standardised.
+4. **The software**: for example, `prcomp()` in R `r paste(R.version$major, R.version$minor, sep = ".")`.
+5. **How many components you kept, and why**: the method (for parallel analysis, the number of shuffles and the percentile used) and the variance each component explains. A scree plot belongs in the supplement at least.
+6. **The loadings** of the components you interpret, in a table or figure, so readers can judge your names for them.
+
+For example: *"Principal component analysis was performed on log-transformed, standardised baseline concentrations of the `r length(keep)` cytokines with no more than 5% of values out of range (`r sum(complete)` participants with complete data), using prcomp() in R. Parallel analysis (1,000 permutations, 95th percentile) supported keeping `r number_word(n_parallel)` components, which together explained `r round(cumulative[n_parallel] * 100)`% of the variance."*
+
+## Common mistakes
+
+| Mistake | Why it's a problem | Instead |
+|---|---|---|
+| Not scaling variables measured on different scales | The variable with the largest numbers dominates PC1 | Use `scale. = TRUE` |
+| Running PCA on skewed concentrations | A few extreme values drive the components | Log-transform first |
+| Dropping every incomplete row without checking | Can remove most of the data, and the low values in particular | Compare cut-offs; report what was left out |
+| Reading a separation in a score plot as a group difference | PCA isn't a test, and overlap is easy to miss | Test or model the difference separately |
+| Treating the sign of a component as meaningful | The sign is arbitrary and can flip between runs | Interpret which variables load together |
+| Naming components without looking at the loadings | The name may not match what drives the component | Show the loadings alongside the names |
+| Fitting PCA on all the data before testing a model | Information leaks from the test set | Fit on training data, then `predict()` |
+
+: Common PCA mistakes {#tbl-mistakes}
+
+For a longer introduction, chapter 12 of *An Introduction to Statistical Learning* [@james2021], free to read online, covers PCA alongside other unsupervised methods, with R labs. PCA itself is quick to run. The work is in the choices before it and the interpretation after it, and those are what a reader needs you to report.
+
+## References
+
+::: {#refs}
+:::
