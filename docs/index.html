@@ -512,7 +512,7 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="featured-projects">Featured projects</h2>
 <div id="listing-recent-projects" class="quarto-listing quarto-listing-container-grid">
 <div class="list grid quarto-listing-cols-3">
-<div class="g-col-1" data-index="0" data-categories="RmluYW5jZSUyQ0RhdGElMjBlbmdpbmVlcmluZyUyQ2RidCUyQ1NRTCUyQ0R1Y2tEQg==" data-listing-date-sort="1796594400000" data-listing-file-modified-sort="1796637591238" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="11" data-listing-word-count-sort="2149">
+<div class="g-col-1" data-index="0" data-categories="RmluYW5jZSUyQ0RhdGElMjBlbmdpbmVlcmluZyUyQ2RidCUyQ1NRTCUyQ0R1Y2tEQg==" data-listing-date-sort="1796594400000" data-listing-file-modified-sort="1796638054135" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="11" data-listing-word-count-sort="2149">
 <a href="./projects/debt-review-retention/index.html" class="quarto-grid-link no-external-icon">
 <div class="quarto-grid-item card h-100 card-left">
 <p class="card-img-top">
@@ -541,7 +541,7 @@ Debt Review Retention with dbt
 </div>
 </div></a>
 </div>
-<div class="g-col-1" data-index="1" data-categories="RmluYW5jZSUyQ0NyZWRpdCUyMHJpc2slMkNNYWNoaW5lJTIwbGVhcm5pbmclMkNEYXRhYnJpY2tzJTJDU1FMJTJDUG93ZXIlMjBCSQ==" data-listing-date-sort="1796076000000" data-listing-file-modified-sort="1796114832512" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="7" data-listing-word-count-sort="1272">
+<div class="g-col-1" data-index="1" data-categories="RmluYW5jZSUyQ0NyZWRpdCUyMHJpc2slMkNNYWNoaW5lJTIwbGVhcm5pbmclMkNEYXRhYnJpY2tzJTJDU1FMJTJDUG93ZXIlMjBCSQ==" data-listing-date-sort="1796076000000" data-listing-file-modified-sort="1796638054134" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="7" data-listing-word-count-sort="1272">
 <a href="./projects/credit-scorecard/index.html" class="quarto-grid-link no-external-icon">
 <div class="quarto-grid-item card h-100 card-left">
 <p class="card-img-top">
@@ -572,7 +572,7 @@ Credit Risk Scorecard: Deployed and Monitored
 </div>
 </div></a>
 </div>
-<div class="g-col-1" data-index="2" data-categories="UHVibGljJTIwaGVhbHRoJTJDRm9yZWNhc3RpbmclMkNUaW1lJTIwc2VyaWVzJTJDUiUyQ1B5dGhvbg==" data-listing-date-sort="1796076000000" data-listing-file-modified-sort="1796145904132" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="23" data-listing-word-count-sort="4448">
+<div class="g-col-1" data-index="2" data-categories="UHVibGljJTIwaGVhbHRoJTJDRm9yZWNhc3RpbmclMkNUaW1lJTIwc2VyaWVzJTJDUiUyQ1B5dGhvbg==" data-listing-date-sort="1796076000000" data-listing-file-modified-sort="1796638054135" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="23" data-listing-word-count-sort="4448">
 <a href="./projects/za-influenza-forecasting/index.html" class="quarto-grid-link no-external-icon">
 <div class="quarto-grid-item card h-100 card-left">
 <p class="card-img-top">
@@ -604,6 +604,22 @@ Forecasting Influenza in South Africa
 </div>
 <div class="listing-no-matching d-none">No matching items</div>
 </div>
+<script>
+// The featured grid is a fixed list, not a filter. A category link from another
+// page (index.html#category=...) would otherwise hide all three cards and show
+// "No matching items", so clear any filter and drop that message.
+(() => {
+  const showAll = () => {
+    const list = window["quarto-listings"]?.["listing-recent-projects"];
+    if (list) list.filter();
+  };
+  window.addEventListener("load", showAll);
+  window.addEventListener("hashchange", showAll);
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelector("#listing-recent-projects .listing-no-matching")?.remove();
+  });
+})();
+</script>
 </section>
 <section id="latest" class="level2">
 <h2 class="anchored" data-anchor-id="latest">Latest</h2>
@@ -616,9 +632,9 @@ Forecasting Influenza in South Africa
 </div>
 <div class="g-col-12 g-col-md-4 latest-card">
 <p><span class="latest-kind"><i class="bi bi-pencil-square"></i> Article</span></p>
-<p><span class="latest-title"><a href="./writing/ab-testing/index.html">A/B testing: checking, analysing and reporting an experiment</a></span></p>
-<p><span class="latest-meta">On this site · 03 December 2026</span></p>
-<p>How to analyse an A/B test in R: planning the sample size, checking the data before looking at results (duplicates, missing values,…</p>
+<p><span class="latest-title"><a href="./writing/pca/index.html">Principal component analysis: what it is, and how to do it</a></span></p>
+<p><span class="latest-meta">On this site · 21 December 2026</span></p>
+<p>What principal component analysis (PCA) does and how to run it in R: preparing the data (missing values, log transformation, scaling), prcomp(),…</p>
 </div>
 <div class="g-col-12 g-col-md-4 latest-card">
 <p><span class="latest-kind"><i class="bi bi-journal-text"></i> Paper</span></p>

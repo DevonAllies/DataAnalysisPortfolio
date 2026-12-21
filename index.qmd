@@ -169,6 +169,25 @@ I'm a data analyst. I build the pipelines, models and dashboards that turn messy
 ::: {#recent-projects}
 :::
 
+```{=html}
+<script>
+// The featured grid is a fixed list, not a filter. A category link from another
+// page (index.html#category=...) would otherwise hide all three cards and show
+// "No matching items", so clear any filter and drop that message.
+(() => {
+  const showAll = () => {
+    const list = window["quarto-listings"]?.["listing-recent-projects"];
+    if (list) list.filter();
+  };
+  window.addEventListener("load", showAll);
+  window.addEventListener("hashchange", showAll);
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelector("#listing-recent-projects .listing-no-matching")?.remove();
+  });
+})();
+</script>
+```
+
 ## Latest
 
 ```{r}

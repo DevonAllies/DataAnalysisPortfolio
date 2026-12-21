@@ -2,7 +2,7 @@
 title: "Principal component analysis: what it is, and how to do it"
 subtitle: "Turning many correlated measurements into a few components with prcomp() in R, worked through on simulated plasma cytokine data"
 author: "Devon Allies"
-date: 2027-01-12
+date: 2026-12-21
 description: "What principal component analysis (PCA) does and how to run it in R: preparing the data (missing values, log transformation, scaling), prcomp(), choosing how many components to keep, reading loadings and scores, using components in later analyses, and how to report a PCA."
 categories: [Statistics, R, Data analysis]
 bibliography: references.bib
